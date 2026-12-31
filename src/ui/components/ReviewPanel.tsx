@@ -12,18 +12,23 @@ const RATINGS = [
 interface Props {
   topic: TopicDto;
   today: string;
+  /** What the user has written so far. It is kept when the panel closes. */
+  draft: string;
+  onDraft: (text: string) => void;
   onRate: (rating: 'forgot' | 'hard' | 'good') => void;
   onCancel: () => void;
 }
 
-export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
-  // What the user writes from memory stays on screen only; it is never saved.
-  const [recall, setRecall] = useState('');
+export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: Props) {
   const [notesShown, setNotesShown] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const id = useId();
 
-  useEffect(() => { ref.current?.focus(); }, []);
+  useEffect(() => {
+    const box = ref.current;
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length); // continue a draft at its end
+  }, []);
 
   const outcome = (rating: 'forgot' | 'hard' | 'good') => {
     const due = topic.ratingOutcomes?.[rating] ?? null;
@@ -35,7 +40,7 @@ export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
   return (
     <div className="panel review">
       <label className="label" htmlFor={id}>What do you remember? (Not saved)</label>
-      <textarea id={id} ref={ref} rows={4} value={recall} onChange={(e) => setRecall(e.target.value)}
+      <textarea id={id} ref={ref} rows={4} value={draft} onChange={(e) => onDraft(e.target.value)}
         placeholder="Write down everything you remember, before you look anything up." />
 
       {!topic.notes && (

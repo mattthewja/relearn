@@ -74,7 +74,8 @@ export function App({ container }: { container: Container }) {
           <CalendarView topics={topics} today={list.today} settings={settings}
             reviewing={panel?.kind === 'review' ? panel.id : null}
             onReviewing={(id) => setPanel(id === null ? null : { id, kind: 'review' })}
-            onRate={(id, rating) => change(() => topics.review(id, rating))}
+            drafts={app.drafts} onDraft={app.setDraft}
+            onRate={(id, rating) => void app.rate(id, rating)}
             {...(ready ? { onAdd: (name: string, studied: string) => change(() => topics.add(name, studied)) } : {})} />
         ) : (
           <>

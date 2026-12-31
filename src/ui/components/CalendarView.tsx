@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { CalendarDayDto, CalendarEntryDto, SettingsDto, TopicDto } from '../../application/dto';
 import type { TopicController } from '../../interface/controllers/topicController';
+import { hasDraft, type Drafts } from '../drafts';
 import { clockTime, longDate, relativeDays } from '../format';
 import { Collapse } from './Collapse';
 import { ReviewPanel } from './ReviewPanel';
@@ -15,6 +16,9 @@ interface Props {
   /** The topic whose review panel is open, if any. */
   reviewing: string | null;
   onReviewing: (id: string | null) => void;
+  /** What the user has written in reviews not rated yet. */
+  drafts: Drafts;
+  onDraft: (id: string, text: string) => void;
   onRate: (id: string, rating: 'forgot' | 'hard' | 'good') => void;
 }
 
@@ -51,7 +55,7 @@ function entryLabel(entry: CalendarEntryDto, day: CalendarDayDto): string {
   return entry.daysLate === 1 ? 'Due, 1 day late' : `Due, ${entry.daysLate} days late`;
 }
 
-export function CalendarView({ topics, today, settings, onAdd, reviewing, onReviewing, onRate }: Props) {
+export function CalendarView({ topics, today, settings, onAdd, reviewing, onReviewing, drafts, onDraft, onRate }: Props) {
   const [shown, setShown] = useState<Month>(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   // Kept here so a typed name survives picking another day.
@@ -142,7 +146,7 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
 
   const dueAhead = selectedDay.entries.some((e) => e.kind === 'due') && selectedDay.date >= today;
 
-  const reviewProps = { today, reviewing, onReviewing, onRate };
+  const reviewProps = { today, reviewing, onReviewing, drafts, onDraft, onRate };
 
   return (
     <section className="calendar" aria-label="Calendar">
@@ -226,7 +230,7 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
   );
 }
 
-interface EntryProps extends Pick<Props, 'today' | 'reviewing' | 'onReviewing' | 'onRate'> {
+interface EntryProps extends Pick<Props, 'today' | 'reviewing' | 'onReviewing' | 'drafts' | 'onDraft' | 'onRate'> {
   kind: CalendarEntryDto['kind'];
   name: string;
   label: string;
@@ -235,8 +239,9 @@ interface EntryProps extends Pick<Props, 'today' | 'reviewing' | 'onReviewing' |
 }
 
 /** One line of the day detail, with its review panel when it can be reviewed. */
-function Entry({ kind, name, label, topic, today, reviewing, onReviewing, onRate }: EntryProps) {
+function Entry({ kind, name, label, topic, today, reviewing, onReviewing, drafts, onDraft, onRate }: EntryProps) {
   const open = topic !== null && reviewing === topic.id;
+  const started = topic !== null && hasDraft(drafts, topic.id);
   return (
     <>
       <div className="entry-row">
@@ -245,12 +250,15 @@ function Entry({ kind, name, label, topic, today, reviewing, onReviewing, onRate
         <span className="muted">{label}</span>
         {topic && !open && (
           <button type="button" className={topic.section === 'due' ? 'primary' : ''} data-review={topic.id}
-            aria-label={`Review ${name}`} onClick={() => onReviewing(topic.id)}>Review</button>
+            aria-label={`${started ? 'Continue review of' : 'Review'} ${name}`} onClick={() => onReviewing(topic.id)}>
+            {started ? 'Continue review' : 'Review'}
+          </button>
         )}
       </div>
       {topic && (
         <Collapse open={open}>
           <ReviewPanel topic={topic} today={today} onCancel={() => onReviewing(null)}
+            draft={drafts[topic.id] ?? ''} onDraft={(text) => onDraft(topic.id, text)}
             onRate={(rating) => onRate(topic.id, rating)} />
         </Collapse>
       )}

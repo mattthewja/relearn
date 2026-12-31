@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
+import { withDraft, type Drafts } from '../drafts';
 import { describeChange } from '../format';
 
 export interface Toast {
@@ -31,6 +32,7 @@ export function useRelearn(container: Container) {
   const [about, setAbout] = useState<AboutDto | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [panel, setPanel] = useState<OpenPanel>(null);
+  const [drafts, setDrafts] = useState<Drafts>({});
   const queryRef = useRef(query);
   queryRef.current = query;
 
@@ -88,6 +90,15 @@ export function useRelearn(container: Container) {
     }
   }, [topics, showToast]);
 
+  const setDraft = useCallback((id: string, text: string) => setDrafts((all) => withDraft(all, id, text)), []);
+
+  /** Rate a review. What was written stays if saving fails. */
+  const rate = useCallback(async (id: string, rating: string) => {
+    const saved = await change(() => topics.review(id, rating));
+    if (saved) setDraft(id, '');
+    return saved;
+  }, [change, topics, setDraft]);
+
   const undo = useCallback(() => change(() => topics.undo()), [change, topics]);
 
   /** Read the settings again: some, like opening at sign-in, can change outside Relearn. */
@@ -135,8 +146,9 @@ export function useRelearn(container: Container) {
   }, [theme]);
 
   return {
-    status, list, settings, about, toast, panel, query,
-    setQuery, setPanel, change, undo, refreshSettings, setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
+    status, list, settings, about, toast, panel, query, drafts,
+    setQuery, setPanel, setDraft, change, rate, undo, refreshSettings,
+    setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
     topics, transfer,

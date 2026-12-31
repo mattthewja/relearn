@@ -36,8 +36,9 @@ Scheduling:
 
 Screen: three lists (Due now, Pick the next date, Coming up); add, rename,
 notes, change next date, restart at 1 day, delete, undo, search. Review opens
-a panel with a box for writing down what the user remembers (never saved), a
-button to show the topic's notes, and the three ratings.
+a panel with a box for writing down what the user remembers (never saved to
+disk), a button to show the topic's notes, and the three ratings. Closing the
+panel keeps the text as the topic's draft, in memory, until it is rated.
 
 Calendar (Lists / Calendar switch in the header): a month grid. Past days show
 what was done, from each topic's `history`: Good green, Hard amber, Forgot
