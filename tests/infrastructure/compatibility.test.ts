@@ -1,0 +1,38 @@
+// Files saved by released versions must keep loading. Don't edit the fixtures
+// to make this pass: change the loading code instead.
+import { beforeEach, expect, test, vi } from 'vitest';
+import { TauriSettingsRepository } from '../../src/infrastructure/tauri/tauriSettingsRepository';
+import { TauriTopicRepository } from '../../src/infrastructure/tauri/tauriTopicRepository';
+import settings020 from '../fixtures/0.2.0/settings.json?raw';
+import topics020 from '../fixtures/0.2.0/topics.json?raw';
+
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('../../src/infrastructure/tauri/dataFiles', () => ({
+  readDataFile: async (name: string) => ({ location: name, contents: disk.get(name) ?? null, error: null }),
+  writeDataFile: async (name: string, contents: string) => void disk.set(name, contents),
+}));
+
+beforeEach(() => disk.clear());
+
+test('topics saved by 0.2.0 load, and saving them again loses nothing', async () => {
+  disk.set('topics.json', topics020);
+  const repository = new TauriTopicRepository();
+  const topics = await repository.load();
+  expect(topics.map((t) => t.name)).toEqual(['Cell respiration', 'Mitosis', 'Enzymes', 'Added in 0.1.0']);
+  await repository.save(topics);
+  expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics020));
+});
+
+test('settings saved by 0.2.0 load with every choice kept', async () => {
+  disk.set('settings.json', settings020);
+  expect(await new TauriSettingsRepository().load()).toEqual({
+    openAtLogin: false, remindersOn: false, reminderTime: '18:30', theme: 'dark', lastNotified: '2027-01-19',
+  });
+});
+
+test('settings from 0.1.0 load, with defaults for what it did not have', async () => {
+  disk.set('settings.json', '{"openAtLogin":false,"lastNotified":"2026-12-30"}');
+  expect(await new TauriSettingsRepository().load()).toEqual({
+    openAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system', lastNotified: '2026-12-30',
+  });
+});

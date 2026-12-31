@@ -3,7 +3,7 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 0.2.0 - 2026-12-30
 
 ### Added
 
@@ -26,8 +26,8 @@ Notable changes to Relearn are recorded here. The format follows
 ### Changed
 
 - Rebuilt with Tauri, React, TypeScript and Motion in place of Electron. The
-  installer is about 1.4 MB instead of 121 MB, and cards and panels animate (less so with the
-  system's reduced-motion setting).
+  installer is about 1.4 MB instead of 121 MB, and cards and panels animate
+  (less so with the system's reduced-motion setting).
 - The code is organised in clean architecture layers: domain, use cases with
   ports and DTOs, controllers, and adapters.
 - **Reviewed** is now **Review**, which opens the review panel.
@@ -37,6 +37,8 @@ Notable changes to Relearn are recorded here. The format follows
 - The installer offers to uninstall an older version first or install over
   it, and the uninstaller's **Delete the application data** box now also
   deletes your topics and settings. Leave it unticked to keep them.
+- From this version on, later versions will open the topics and settings
+  saved by earlier ones.
 
 ## 0.1.0 - 2026-12-30
 

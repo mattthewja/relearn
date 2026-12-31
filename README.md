@@ -76,6 +76,8 @@ Topics are stored in one file, `topics.json`, on your computer:
 It is saved safely (written to a temporary file, then swapped in). If Relearn
 ever can't read the file, it leaves it untouched and tells you where it is.
 
+From version 0.2.0 on, newer versions always open topics saved by older ones.
+
 ## Build from source
 
 Relearn is built with [Tauri](https://tauri.app/), React, TypeScript and
