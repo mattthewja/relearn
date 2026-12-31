@@ -2,7 +2,9 @@
 // adapters (Tauri inside the app, in-memory in a plain browser) and wires
 // them into use cases and controllers.
 import { isTauri } from '@tauri-apps/api/core';
-import type { Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository } from '../application/ports';
+import type {
+  AppInfoSource, Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository, WindowTheme,
+} from '../application/ports';
 import { TopicWorkspace } from '../application/topicWorkspace';
 import { AddTopic } from '../application/usecases/addTopic';
 import { CheckDailyReminder } from '../application/usecases/checkDailyReminder';
@@ -13,16 +15,18 @@ import { RenameTopic } from '../application/usecases/renameTopic';
 import { RestartTopic } from '../application/usecases/restartTopic';
 import { ReviewTopic } from '../application/usecases/reviewTopic';
 import { SetNextDate } from '../application/usecases/setNextDate';
-import { ApplyStartupSettings, GetSettings, SetOpenAtLogin } from '../application/usecases/settingsUseCases';
+import {
+  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
+} from '../application/usecases/settingsUseCases';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
-  MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository,
+  MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository, MemoryWindowTheme,
 } from '../infrastructure/memory/memoryAdapters';
 import { RandomIdGenerator } from '../infrastructure/system/randomIdGenerator';
 import { SystemClock } from '../infrastructure/system/systemClock';
 import { TauriSettingsRepository } from '../infrastructure/tauri/tauriSettingsRepository';
-import { TauriAutostart, TauriDataLocation, TauriNotifier } from '../infrastructure/tauri/tauriSystem';
+import { TauriAppInfo, TauriAutostart, TauriDataLocation, TauriNotifier, TauriWindowTheme } from '../infrastructure/tauri/tauriSystem';
 import { TauriTopicRepository } from '../infrastructure/tauri/tauriTopicRepository';
 import { startReminderScheduler } from '../interface/background/reminderScheduler';
 import { SettingsController } from '../interface/controllers/settingsController';
@@ -41,6 +45,8 @@ interface Adapters {
   notifier: Notifier;
   autostart: Autostart;
   location: DataLocation;
+  windowTheme: WindowTheme;
+  appInfo: AppInfoSource;
 }
 
 function tauriAdapters(): Adapters {
@@ -50,6 +56,8 @@ function tauriAdapters(): Adapters {
     notifier: new TauriNotifier(),
     autostart: new TauriAutostart(),
     location: new TauriDataLocation(),
+    windowTheme: new TauriWindowTheme(),
+    appInfo: new TauriAppInfo(),
   };
 }
 
@@ -61,6 +69,8 @@ function browserAdapters(): Adapters {
     notifier: new MemoryNotifier(),
     autostart: new MemoryAutostart(false),
     location: new MemoryDataLocation(),
+    windowTheme: new MemoryWindowTheme(),
+    appInfo: new MemoryAppInfo(),
   };
 }
 
@@ -84,19 +94,23 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
     adapters.location,
   );
 
-  const settings = new SettingsController(
-    new GetSettings(adapters.settings, adapters.autostart),
-    new SetOpenAtLogin(adapters.settings, adapters.autostart),
-  );
+  const settings = new SettingsController({
+    get: new GetSettings(adapters.settings, adapters.autostart),
+    setOpenAtLogin: new SetOpenAtLogin(adapters.settings, adapters.autostart),
+    setReminderTime: new SetReminderTime(adapters.settings),
+    setRemindersOn: new SetRemindersOn(adapters.settings),
+    setTheme: new SetTheme(adapters.settings, adapters.windowTheme),
+    about: new GetAbout(adapters.appInfo),
+  });
 
   const reminder = new CheckDailyReminder(workspace, adapters.settings, adapters.notifier, clock);
-  const applyStartup = new ApplyStartupSettings(adapters.settings, adapters.autostart);
+  const applyStartup = new ApplyStartupSettings(adapters.settings, adapters.autostart, adapters.windowTheme);
 
   return {
     topics,
     settings,
     start() {
-      applyStartup.execute().catch((err) => console.error('Could not apply start-at-sign-in setting', err));
+      applyStartup.execute().catch((err) => console.error('Could not apply startup settings', err));
       return startReminderScheduler(reminder);
     },
   };

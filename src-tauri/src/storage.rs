@@ -16,7 +16,7 @@ const DATA_FILES: [&str; 2] = ["topics.json", "settings.json"];
 /// folders version 0.1 used). Development builds use "Relearn-dev", or
 /// RELEARN_DATA_DIR if it is set. To share topics between systems later,
 /// change this to a folder on a shared partition.
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if cfg!(debug_assertions) {
         if let Ok(dir) = std::env::var("RELEARN_DATA_DIR") {
             return Ok(PathBuf::from(dir));

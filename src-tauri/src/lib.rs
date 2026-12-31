@@ -21,9 +21,11 @@ fn show_main_window(app: &AppHandle) {
 }
 
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AppInfo {
     packaged: bool,
     version: String,
+    data_folder: String,
 }
 
 #[tauri::command]
@@ -31,6 +33,7 @@ fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
         packaged: !cfg!(debug_assertions),
         version: app.package_info().version.to_string(),
+        data_folder: storage::data_dir(&app).map(|dir| dir.display().to_string()).unwrap_or_default(),
     }
 }
 

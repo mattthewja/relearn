@@ -1,0 +1,132 @@
+import { useEffect, useId, useState } from 'react';
+import type { AboutDto, SettingsDto } from '../../application/dto';
+import { Dialog } from './Dialog';
+
+interface Props {
+  open: boolean;
+  settings: SettingsDto;
+  about: AboutDto | null;
+  onThemeChange: (theme: string) => Promise<boolean>;
+  onRemindersOnChange: (enabled: boolean) => Promise<boolean>;
+  onReminderTimeChange: (time: string) => Promise<boolean>;
+  onOpenAtLoginChange: (enabled: boolean) => Promise<boolean>;
+  onShowDataFolder: () => void;
+  onClose: () => void;
+}
+
+/** All preferences, grouped in sections. Add new settings as new sections. */
+export function PreferencesDialog(props: Props) {
+  const { open, settings, about, onClose } = props;
+  return (
+    <Dialog open={open} title="Preferences" onClose={onClose}>
+      <AppearanceSection theme={settings.theme} onChange={props.onThemeChange} />
+      <ReminderSection settings={settings} onEnabledChange={props.onRemindersOnChange} onTimeChange={props.onReminderTimeChange} />
+      <StartupSection settings={settings} onChange={props.onOpenAtLoginChange} />
+      <AboutSection about={about} onShowDataFolder={props.onShowDataFolder} />
+      <div className="dialog-actions">
+        <button type="button" className="primary" onClick={onClose}>Done</button>
+      </div>
+    </Dialog>
+  );
+}
+
+const THEME_CHOICES = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+] as const;
+
+function AppearanceSection({ theme, onChange }: { theme: string; onChange: (theme: string) => Promise<boolean> }) {
+  const name = useId();
+  return (
+    <section className="pref-section">
+      <h3>Appearance</h3>
+      <fieldset className="choices">
+        <legend>Theme</legend>
+        {THEME_CHOICES.map((choice) => (
+          <label key={choice.value} className="choice">
+            <input type="radio" name={name} value={choice.value} checked={theme === choice.value}
+              onChange={() => void onChange(choice.value)} />
+            <span>{choice.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint">System follows this computer's light or dark setting.</p>
+    </section>
+  );
+}
+
+interface ReminderProps {
+  settings: SettingsDto;
+  onEnabledChange: (enabled: boolean) => Promise<boolean>;
+  onTimeChange: (time: string) => Promise<boolean>;
+}
+
+function ReminderSection({ settings, onEnabledChange, onTimeChange }: ReminderProps) {
+  const [time, setTime] = useState(settings.reminderTime);
+  const [saved, setSaved] = useState(false);
+  const id = useId();
+
+  useEffect(() => { setTime(settings.reminderTime); }, [settings.reminderTime]);
+
+  // A time input reports "" until every part is filled in; save only full times.
+  async function change(value: string) {
+    setTime(value);
+    setSaved(false);
+    if (value && value !== settings.reminderTime && (await onTimeChange(value))) setSaved(true);
+  }
+
+  return (
+    <section className="pref-section">
+      <h3>Reminders</h3>
+      <label className="check">
+        <input type="checkbox" checked={settings.remindersOn} onChange={(e) => void onEnabledChange(e.target.checked)} />
+        <span>Remind me once a day when something is due</span>
+      </label>
+      <div className="pref-row" aria-disabled={!settings.remindersOn}>
+        <label htmlFor={id}>Daily reminder at</label>
+        <input id={id} type="time" required value={time} disabled={!settings.remindersOn}
+          onChange={(e) => void change(e.target.value)} />
+        {saved && <span className="saved" role="status">Saved</span>}
+      </div>
+    </section>
+  );
+}
+
+function StartupSection({ settings, onChange }: { settings: SettingsDto; onChange: (enabled: boolean) => Promise<boolean> }) {
+  return (
+    <section className="pref-section">
+      <h3>Startup</h3>
+      <label className="check">
+        <input type="checkbox" checked={settings.openAtLogin} disabled={!settings.canChangeOpenAtLogin}
+          onChange={(e) => void onChange(e.target.checked)} />
+        <span>Open Relearn when I sign in</span>
+      </label>
+      <p className="hint">
+        {settings.canChangeOpenAtLogin
+          ? 'Relearn starts in the tray, so it can remind you without opening a window.'
+          : 'Opening at sign-in works in the installed app only.'}
+      </p>
+    </section>
+  );
+}
+
+function AboutSection({ about, onShowDataFolder }: { about: AboutDto | null; onShowDataFolder: () => void }) {
+  return (
+    <section className="pref-section">
+      <h3>About and data</h3>
+      <dl className="about">
+        <dt>Version</dt>
+        <dd>{about?.version ?? '…'}</dd>
+        <dt>License</dt>
+        <dd>MIT</dd>
+        <dt>Data folder</dt>
+        <dd>{about?.dataFolder ?? '…'}</dd>
+      </dl>
+      <div>
+        <button type="button" onClick={onShowDataFolder}>Open data folder</button>
+      </div>
+      <p className="hint">Your topics are in topics.json in this folder. Copy it to keep a backup.</p>
+    </section>
+  );
+}

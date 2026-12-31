@@ -1,7 +1,9 @@
 // In-memory adapters: used by tests, and when the page runs in a plain
 // browser (npm run dev) instead of inside the Tauri app.
-import type { Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository } from '../../application/ports';
-import { DEFAULT_SETTINGS, type Settings } from '../../application/settings';
+import type {
+  AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository, WindowTheme,
+} from '../../application/ports';
+import { DEFAULT_SETTINGS, type Settings, type Theme } from '../../application/settings';
 import type { Topic } from '../../domain/topic';
 
 export class MemoryTopicRepository implements TopicRepository {
@@ -58,4 +60,20 @@ export class MemoryAutostart implements Autostart {
 
 export class MemoryDataLocation implements DataLocation {
   async revealTopicsFile(): Promise<void> {}
+}
+
+export class MemoryWindowTheme implements WindowTheme {
+  applied: Theme | null = null;
+
+  async apply(theme: Theme): Promise<void> {
+    this.applied = theme;
+  }
+}
+
+export class MemoryAppInfo implements AppInfoSource {
+  constructor(private readonly info: AppDetails = { version: 'preview', dataFolder: 'Not saved (browser preview)' }) {}
+
+  async details(): Promise<AppDetails> {
+    return this.info;
+  }
 }

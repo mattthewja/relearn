@@ -3,6 +3,7 @@
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE } from '../domain/schedule';
 import { RATINGS, reviewTopic, sectionOf, type Rating, type Section, type Topic } from '../domain/topic';
+import type { Theme } from './settings';
 
 export interface TopicDto {
   readonly id: string;
@@ -48,7 +49,15 @@ export type LoadResultDto =
 export interface SettingsDto {
   readonly openAtLogin: boolean;
   readonly canChangeOpenAtLogin: boolean;
-  readonly reminderHour: number;
+  readonly remindersOn: boolean;
+  /** Local 24-hour "HH:MM". */
+  readonly reminderTime: string;
+  readonly theme: Theme;
+}
+
+export interface AboutDto {
+  readonly version: string;
+  readonly dataFolder: string;
 }
 
 export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {

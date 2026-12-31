@@ -37,7 +37,17 @@ button to show the topic's notes, and the three ratings.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per
-day, from 9:00, only when something is due; relaunching reopens the window.
+day, from the reminder time chosen in Preferences (local computer time,
+default 09:00), only when something is due and reminders are on; relaunching
+reopens the window.
+
+Preferences (header button) opens a dialog over the screen (the shared
+`Dialog` component). Sections: Appearance (theme System / Light / Dark; the
+page follows it through CSS `color-scheme`, the window frame through the
+`WindowTheme` port), Reminders (on/off, time), Startup (open at sign-in),
+About and data (version, data folder, open it). New settings go there as new
+sections, not into the main layout. Settings live in `settings.json` next to
+`topics.json`.
 
 ## Architecture
 
@@ -55,7 +65,7 @@ composition: wires everything; the only module that imports from every layer
 | Domain | `src/domain/` | Entities (`Topic`), value objects (`LocalDate`), the schedule, business rules, `DomainError`. Pure functions, no I/O. | Nothing outside domain |
 | Application | `src/application/` | Use cases (`usecases/`, one class per action with `execute()`), ports (interfaces in `ports.ts`), DTOs and mappers (`dto.ts`), `TopicWorkspace` (load, ordered changes, saving, undo). | domain |
 | Interface | `src/interface/` | Controllers that the UI calls (validate raw input, call use cases, return DTOs) and background schedulers. | application, domain |
-| Infrastructure | `src/infrastructure/` | Adapters for ports: `tauri/` (data files, notifications, autostart), `memory/` (tests and browser preview), `system/` (clock, ids). | application, domain |
+| Infrastructure | `src/infrastructure/` | Adapters for ports: `tauri/` (data files, notifications, autostart, window theme, app info), `memory/` (tests and browser preview), `system/` (clock, ids). | application, domain |
 | UI | `src/ui/` | React components, hooks, formatting, styles, Motion animations. Works only with controllers and DTOs. | interface, application DTO types |
 | Composition | `src/composition/container.ts` | Builds adapters, use cases and controllers. | everything |
 | Native shell | `src-tauri/` | Rust: window, tray, single instance, plugins, and the `read_data` / `write_data` / `reveal_data` / `app_info` commands. No study logic. | — |

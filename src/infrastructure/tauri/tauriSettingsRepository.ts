@@ -1,6 +1,7 @@
 import type { SettingsRepository } from '../../application/ports';
-import { DEFAULT_SETTINGS, type Settings } from '../../application/settings';
+import { DEFAULT_SETTINGS, isTheme, type Settings } from '../../application/settings';
 import { isLocalDate } from '../../domain/localDate';
+import { isTimeOfDay } from '../../domain/timeOfDay';
 import { readDataFile, writeDataFile } from './dataFiles';
 
 export class TauriSettingsRepository implements SettingsRepository {
@@ -11,6 +12,9 @@ export class TauriSettingsRepository implements SettingsRepository {
       const saved = JSON.parse(file.contents) as Record<string, unknown>;
       return {
         openAtLogin: typeof saved.openAtLogin === 'boolean' ? saved.openAtLogin : DEFAULT_SETTINGS.openAtLogin,
+        remindersOn: typeof saved.remindersOn === 'boolean' ? saved.remindersOn : DEFAULT_SETTINGS.remindersOn,
+        reminderTime: isTimeOfDay(saved.reminderTime) ? saved.reminderTime : DEFAULT_SETTINGS.reminderTime,
+        theme: isTheme(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
         lastNotified: isLocalDate(saved.lastNotified) ? saved.lastNotified : null,
       };
     } catch {
