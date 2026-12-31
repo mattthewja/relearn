@@ -101,9 +101,9 @@ assisted with the merge itself.
 
 ## Releasing (maintainers)
 
-1. In a PR, set the version in `package.json` (run `npm install` to update the
-   lock file) and rename **Unreleased** in the changelog to the version, such as
-   `## 0.2.0 - 2027-01-15`.
+1. In a PR, set the version with `npm version 0.2.0 --no-git-tag-version` and
+   in `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`. Rename **Unreleased**
+   in the changelog to the version, such as `## 0.2.0 - 2027-01-15`.
 2. After merging, tag that commit on `main` and push the tag:
    `git tag v0.2.0`, then `git push origin v0.2.0`.
 3. [release.yml](.github/workflows/release.yml) runs the checks, builds the
