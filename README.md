@@ -28,7 +28,7 @@ a day, from 9:00, when something is due.
 
 ### Windows
 
-Download `Relearn Setup <version>.exe` from the
+Download `Relearn-Setup-<version>.exe` from the
 [Releases](../../releases) page and run it.
 
 The installer is not code-signed, so Windows SmartScreen may warn that it

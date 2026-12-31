@@ -27,6 +27,7 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
+      "artifactName": "Relearn-Setup-${version}.${ext}",
       "oneClick": true,
       "perMachine": false,
       "shortcutName": "Relearn"

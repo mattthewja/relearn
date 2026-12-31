@@ -5,6 +5,12 @@ Notable changes to Relearn are recorded here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- The Windows installer is now named `Relearn-Setup-<version>.exe`.
+
+## 0.1.0 - 2026-12-30
+
 ### Added
 
 - Project setup: AGENTS.md, CONTRIBUTING.md, PR template and .gitignore.
