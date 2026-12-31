@@ -222,6 +222,8 @@ input[type="time"] {
   display: flex; flex-direction: column; gap: 8px;
 }
 .day-detail h3 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.day-add { display: flex; gap: 8px; }
+.day-add input { flex: 1; min-width: 0; }
 .day-detail ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .day-detail li { display: flex; align-items: center; gap: 8px; }
 .day-detail .entry-name { flex: 1; overflow-wrap: anywhere; }

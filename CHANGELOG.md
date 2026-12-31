@@ -7,6 +7,8 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- Add topics from the calendar: select the day you studied, type the topic and
+  press Enter.
 - Export your topics, with notes and history, to a file you choose, and import
   them again on this or another computer (**Preferences → Backup**). Importing
   shows what the file holds first, then adds the topics you don't have or

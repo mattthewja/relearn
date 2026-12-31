@@ -65,7 +65,8 @@ export function App({ container }: { container: Container }) {
         )}
 
         {view === 'calendar' ? (
-          <CalendarView topics={topics} today={list.today} settings={settings} />
+          <CalendarView topics={topics} today={list.today} settings={settings}
+            {...(ready ? { onAdd: (name: string, studied: string) => change(() => topics.add(name, studied)) } : {})} />
         ) : (
           <>
             {ready && <AddTopicForm today={list.today} onAdd={(name, studied) => change(() => topics.add(name, studied))} />}
