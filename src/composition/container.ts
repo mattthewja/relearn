@@ -3,13 +3,15 @@
 // them into use cases and controllers.
 import { isTauri } from '@tauri-apps/api/core';
 import type {
-  AppInfoSource, Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository, WindowTheme,
+  AppInfoSource, Autostart, DataLocation, Notifier, SettingsRepository, TopicFiles, TopicRepository, WindowTheme,
 } from '../application/ports';
 import { TopicWorkspace } from '../application/topicWorkspace';
 import { AddTopic } from '../application/usecases/addTopic';
 import { CheckDailyReminder } from '../application/usecases/checkDailyReminder';
 import { DeleteTopic } from '../application/usecases/deleteTopic';
+import { ExportTopics } from '../application/usecases/exportTopics';
 import { GetCalendarMonth } from '../application/usecases/getCalendarMonth';
+import { ChooseImportFile, ImportTopics } from '../application/usecases/importTopics';
 import { ListTopics } from '../application/usecases/listTopics';
 import { LoadTopics } from '../application/usecases/loadTopics';
 import { RenameTopic } from '../application/usecases/renameTopic';
@@ -22,20 +24,24 @@ import {
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
-  MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository, MemoryWindowTheme,
+  MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicFiles,
+  MemoryTopicRepository, MemoryWindowTheme,
 } from '../infrastructure/memory/memoryAdapters';
 import { RandomIdGenerator } from '../infrastructure/system/randomIdGenerator';
 import { SystemClock } from '../infrastructure/system/systemClock';
 import { TauriSettingsRepository } from '../infrastructure/tauri/tauriSettingsRepository';
 import { TauriAppInfo, TauriAutostart, TauriDataLocation, TauriNotifier, TauriWindowTheme } from '../infrastructure/tauri/tauriSystem';
+import { TauriTopicFiles } from '../infrastructure/tauri/tauriTopicFiles';
 import { TauriTopicRepository } from '../infrastructure/tauri/tauriTopicRepository';
 import { startReminderScheduler } from '../interface/background/reminderScheduler';
 import { SettingsController } from '../interface/controllers/settingsController';
 import { TopicController } from '../interface/controllers/topicController';
+import { TransferController } from '../interface/controllers/transferController';
 
 export interface Container {
   readonly topics: TopicController;
   readonly settings: SettingsController;
+  readonly transfer: TransferController;
   /** Starts background work (start-at-sign-in sync, reminders). Returns a stop function. */
   start(): () => void;
 }
@@ -48,6 +54,7 @@ interface Adapters {
   location: DataLocation;
   windowTheme: WindowTheme;
   appInfo: AppInfoSource;
+  topicFiles: TopicFiles;
 }
 
 function tauriAdapters(): Adapters {
@@ -59,6 +66,7 @@ function tauriAdapters(): Adapters {
     location: new TauriDataLocation(),
     windowTheme: new TauriWindowTheme(),
     appInfo: new TauriAppInfo(),
+    topicFiles: new TauriTopicFiles(),
   };
 }
 
@@ -72,6 +80,7 @@ function browserAdapters(): Adapters {
     location: new MemoryDataLocation(),
     windowTheme: new MemoryWindowTheme(),
     appInfo: new MemoryAppInfo(),
+    topicFiles: new MemoryTopicFiles(),
   };
 }
 
@@ -105,12 +114,19 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
     about: new GetAbout(adapters.appInfo),
   });
 
+  const transfer = new TransferController({
+    export: new ExportTopics(workspace, adapters.topicFiles, clock),
+    chooseFile: new ChooseImportFile(workspace, adapters.topicFiles),
+    import: new ImportTopics(workspace),
+  });
+
   const reminder = new CheckDailyReminder(workspace, adapters.settings, adapters.notifier, clock);
   const applyStartup = new ApplyStartupSettings(adapters.settings, adapters.autostart, adapters.windowTheme);
 
   return {
     topics,
     settings,
+    transfer,
     start() {
       applyStartup.execute().catch((err) => console.error('Could not apply startup settings', err));
       return startReminderScheduler(reminder);

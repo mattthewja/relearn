@@ -105,6 +105,12 @@ export function sectionOf(topic: Topic, today: LocalDate): Section {
   return topic.due <= today ? 'due' : 'later';
 }
 
+/** The topics in `incoming` that `current` doesn't have. The same id means the same topic. */
+export function topicsNotIn(current: readonly Topic[], incoming: readonly Topic[]): Topic[] {
+  const ids = new Set(current.map((t) => t.id));
+  return incoming.filter((t) => !ids.has(t.id));
+}
+
 /** Check data read from storage. Returns the topics, or throws with the first problem found. */
 export function validateTopics(data: unknown): Topic[] {
   if (!Array.isArray(data)) throw new DomainError('The file does not contain a list of topics.');

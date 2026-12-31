@@ -111,6 +111,11 @@ export function App({ container }: { container: Container }) {
           onRemindersOnChange={app.setRemindersOn}
           onReminderTimeChange={app.setReminderTime}
           onShowDataFolder={() => void app.revealDataFile()}
+          transfer={app.transfer} topicCount={list.total} topicsReady={ready}
+          onImport={(mode) => {
+            setPreferencesOpen(false); // so the message and its Undo button can be reached
+            void change(() => app.transfer.confirmImport(mode));
+          }}
           onOpenAtLoginChange={app.setOpenAtLogin}
           onClose={() => setPreferencesOpen(false)} />
       )}

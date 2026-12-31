@@ -69,7 +69,27 @@ export type ChangeDto =
   | { readonly kind: 'renamed'; readonly name: string }
   | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
   | { readonly kind: 'deleted'; readonly name: string }
+  | { readonly kind: 'imported'; readonly mode: ImportMode; readonly count: number }
   | { readonly kind: 'undone' };
+
+/** add: only topics the user doesn't have; theirs stay as they are. replace: the file's topics instead of theirs. */
+export type ImportMode = 'add' | 'replace';
+
+export interface ExportResultDto {
+  readonly fileName: string;
+  readonly count: number;
+}
+
+/** What importing a file would do, to show before the user decides. */
+export interface ImportPreviewDto {
+  readonly fileName: string;
+  /** Topics in the file. */
+  readonly total: number;
+  /** Topics in the file that the user doesn't have yet. */
+  readonly newCount: number;
+  /** Topics the user has now. */
+  readonly currentCount: number;
+}
 
 export type LoadResultDto =
   | { readonly ok: true }

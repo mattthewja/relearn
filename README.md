@@ -35,8 +35,8 @@ Relearn lives in the system tray. Closing the window keeps it running; use
 shows at most one notification a day, when something is due. Open
 **Preferences** at the top of the window to choose a light or dark theme,
 change the reminder time (by your computer's clock, 9:00 AM unless you change
-it) or turn reminders off, stop Relearn opening at sign-in, or open the folder
-where your topics are kept, to back them up.
+it) or turn reminders off, stop Relearn opening at sign-in, or back up your
+topics.
 
 ## Install
 
@@ -77,6 +77,15 @@ It is saved safely (written to a temporary file, then swapped in). If Relearn
 ever can't read the file, it leaves it untouched and tells you where it is.
 
 From version 0.2.0 on, newer versions always open topics saved by older ones.
+
+**Backing up or moving to another computer:** in **Preferences → Backup**,
+**Export topics** saves a copy of everything, including notes and history.
+**Import topics** reads such a copy (or a `topics.json` file), shows what is in
+it, and lets you:
+
+- **Add** the topics you don't have. The ones you already have stay as they
+  are, even if the file's version is newer.
+- **Replace** your whole list with the file's.
 
 ## Build from source
 

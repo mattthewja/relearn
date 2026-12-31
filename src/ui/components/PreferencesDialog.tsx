@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react';
-import type { AboutDto, SettingsDto } from '../../application/dto';
+import type { AboutDto, ImportMode, SettingsDto } from '../../application/dto';
+import type { TransferController } from '../../interface/controllers/transferController';
 import { Dialog } from './Dialog';
+import { TransferSection } from './TransferSection';
 
 interface Props {
   open: boolean;
@@ -11,6 +13,11 @@ interface Props {
   onReminderTimeChange: (time: string) => Promise<boolean>;
   onOpenAtLoginChange: (enabled: boolean) => Promise<boolean>;
   onShowDataFolder: () => void;
+  transfer: TransferController;
+  topicCount: number;
+  /** False when the topics could not be loaded: nothing can be exported or imported. */
+  topicsReady: boolean;
+  onImport: (mode: ImportMode) => void;
   onClose: () => void;
 }
 
@@ -22,6 +29,7 @@ export function PreferencesDialog(props: Props) {
       <AppearanceSection theme={settings.theme} onChange={props.onThemeChange} />
       <ReminderSection settings={settings} onEnabledChange={props.onRemindersOnChange} onTimeChange={props.onReminderTimeChange} />
       <StartupSection settings={settings} onChange={props.onOpenAtLoginChange} />
+      <TransferSection transfer={props.transfer} topicCount={props.topicCount} ready={props.topicsReady} onImport={props.onImport} />
       <AboutSection about={about} onShowDataFolder={props.onShowDataFolder} />
       <div className="dialog-actions">
         <button type="button" className="primary" onClick={onClose}>Done</button>
@@ -114,7 +122,7 @@ function StartupSection({ settings, onChange }: { settings: SettingsDto; onChang
 function AboutSection({ about, onShowDataFolder }: { about: AboutDto | null; onShowDataFolder: () => void }) {
   return (
     <section className="pref-section">
-      <h3>About and data</h3>
+      <h3>About</h3>
       <dl className="about">
         <dt>Version</dt>
         <dd>{about?.version ?? '…'}</dd>
@@ -126,7 +134,6 @@ function AboutSection({ about, onShowDataFolder }: { about: AboutDto | null; onS
       <div>
         <button type="button" onClick={onShowDataFolder}>Open data folder</button>
       </div>
-      <p className="hint">Your topics are in topics.json in this folder. Copy it to keep a backup.</p>
     </section>
   );
 }

@@ -55,6 +55,7 @@ button {
   white-space: nowrap;
 }
 button:hover { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.primary:hover { filter: brightness(1.08); }
 button.link { border: 0; padding: 4px 6px; color: var(--muted); }
@@ -184,6 +185,10 @@ input[type="time"] {
 .view-switch button[aria-pressed="true"] {
   color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, var(--card));
 }
+
+/* Preferences: export and import */
+.pref-section [role="status"] p { margin: 0; overflow-wrap: anywhere; }
+.transfer-error { font-size: 0.85rem; color: var(--danger); }
 
 /* Calendar */
 .calendar { margin-top: 8px; }
