@@ -52,6 +52,13 @@ and keep all six sections. Write `None` or `Not applicable` where appropriate.
 | Dependencies                   | Blockers and merge order, or the parent PR and target branch for a stacked PR.     |
 | AI usage                       | Which tools assisted and what they did, including review or documentation.         |
 
+## Automatic checks
+
+Every PR and every push to `main` runs the typecheck, the TypeScript and Rust
+tests, and a full Windows build ([ci.yml](.github/workflows/ci.yml)). The
+installer it builds can be downloaded from the run's page for 14 days, to try
+the change as an installed app.
+
 ## AI attribution
 
 Use a plain-text `signed by` block when generative AI contributes to a published
@@ -91,3 +98,15 @@ Before completing a squash merge, check that the final commit message includes
 attribution for all AI-assisted work being squashed. For a regular merge, keep
 the original commit messages and add attribution to the merge commit only if AI
 assisted with the merge itself.
+
+## Releasing (maintainers)
+
+1. In a PR, set the version in `package.json` (run `npm install` to update the
+   lock file) and rename **Unreleased** in the changelog to the version, such as
+   `## 0.2.0 - 2027-01-15`.
+2. After merging, tag that commit on `main` and push the tag:
+   `git tag v0.2.0`, then `git push origin v0.2.0`.
+3. [release.yml](.github/workflows/release.yml) runs the checks, builds the
+   installer and prepares a draft release. It stops if the tag doesn't match
+   the version, isn't on `main`, or has no changelog notes.
+4. Install the draft's installer, try it, then publish the draft on GitHub.
