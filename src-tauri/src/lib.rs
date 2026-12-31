@@ -1,8 +1,10 @@
 // The native shell: window, tray, single instance, start at sign-in,
-// notifications, and safe reading and writing of the data files.
+// notifications, safe reading and writing of the data files, and the export
+// and import dialogs.
 // All study logic lives in the TypeScript application layer.
 
 mod storage;
+mod transfer;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -70,6 +72,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN_FLAG])))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             create_tray(app.handle())?;
             if !std::env::args().any(|arg| arg == HIDDEN_FLAG) {
@@ -88,7 +91,9 @@ pub fn run() {
             app_info,
             storage::read_data,
             storage::write_data,
-            storage::reveal_data
+            storage::reveal_data,
+            transfer::export_file,
+            transfer::import_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Relearn");

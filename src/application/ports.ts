@@ -57,3 +57,16 @@ export interface AppDetails {
 export interface AppInfoSource {
   details(): Promise<AppDetails>;
 }
+
+/** Topic files the user picks, for backups and moving to another computer. */
+export interface TopicFiles {
+  /** Ask where to save, then save. Returns the file's name, or null if the user cancelled. */
+  save(topics: readonly Topic[], suggestedName: string): Promise<string | null>;
+  /** Ask for a file and read it. Null if the user cancelled; throws ImportFileError if it isn't usable. */
+  open(): Promise<PickedTopics | null>;
+}
+
+export interface PickedTopics {
+  readonly fileName: string;
+  readonly topics: readonly Topic[];
+}

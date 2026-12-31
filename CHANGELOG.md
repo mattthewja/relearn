@@ -3,6 +3,19 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Export your topics, with notes and history, to a file you choose, and import
+  them again on this or another computer (**Preferences → Backup**). Importing
+  shows what the file holds first, then adds the topics you don't have or
+  replaces your list. Undo reverses either one until you quit.
+
+### Changed
+
+- Buttons that can't be used right now look faded.
+
 ## 0.2.0 - 2026-12-30
 
 ### Added

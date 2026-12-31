@@ -87,7 +87,8 @@ export class TopicWorkspace {
     }
   }
 
-  private requireReady(): void {
+  /** Throws if the topics could not be loaded, so an unread list is never mistaken for an empty one. */
+  requireReady(): void {
     if (this.state.status !== 'ready') throw new ReadOnlyError();
   }
 

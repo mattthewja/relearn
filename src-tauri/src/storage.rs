@@ -87,6 +87,11 @@ pub fn write_json_safely(path: &Path, contents: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
+    write_atomically(path, contents)
+}
+
+/// Write to a temporary file beside `path`, flush it, then rename it into place.
+pub fn write_atomically(path: &Path, contents: &str) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     {
         let mut file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
