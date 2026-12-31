@@ -5,6 +5,7 @@ import { TopicWorkspace } from '../../src/application/topicWorkspace';
 import { AddTopic } from '../../src/application/usecases/addTopic';
 import { CheckDailyReminder } from '../../src/application/usecases/checkDailyReminder';
 import { DeleteTopic } from '../../src/application/usecases/deleteTopic';
+import { GetCalendarMonth } from '../../src/application/usecases/getCalendarMonth';
 import { ListTopics } from '../../src/application/usecases/listTopics';
 import { LoadTopics } from '../../src/application/usecases/loadTopics';
 import { RenameTopic } from '../../src/application/usecases/renameTopic';
@@ -125,6 +126,47 @@ describe('changing topics', () => {
     await expect(new DeleteTopic(ws).execute({ id: 'a' })).rejects.toThrow('disk full');
     expect(ws.all).toHaveLength(3);
     expect(ws.canUndo).toBe(false);
+  });
+});
+
+describe('GetCalendarMonth', () => {
+  const entriesOn = (cal: ReturnType<GetCalendarMonth['execute']>, date: string) =>
+    cal.days.find((day) => day.date === date)?.entries.map((e) => `${e.name}:${e.kind}`);
+
+  test('shows today\'s month with reviews done in colour and reviews coming up', async () => {
+    const review = new ReviewTopic(workspace, clock);
+    await review.execute({ id: 'a', rating: 'hard' });
+    const cal = new GetCalendarMonth(workspace, clock).execute();
+    expect([cal.year, cal.month, cal.today, cal.days.length]).toEqual([2027, 1, '2027-01-20', 31]);
+    expect(cal.days[0]).toMatchObject({ date: '2027-01-01', day: 1, weekday: 5, isToday: false });
+    expect(cal.days[19]?.isToday).toBe(true);
+    // Photosynthesis was rated Hard today and is due again in 3 days.
+    expect(entriesOn(cal, '2027-01-20')).toEqual(['Photosynthesis:hard']);
+    expect(entriesOn(cal, '2027-01-22')).toEqual(['Enzymes:due']);
+    expect(entriesOn(cal, '2027-01-23')).toEqual(['Photosynthesis:due']);
+    // Mitosis waits for a date, so it is not on the calendar.
+    expect(cal.days.flatMap((day) => day.entries).some((e) => e.name === 'Mitosis')).toBe(false);
+  });
+
+  test('late reviews show on today, with how late they are', () => {
+    clock.moment = new Date(2027, 0, 24, 10, 0);
+    const cal = new GetCalendarMonth(workspace, clock).execute();
+    const today = cal.days.find((day) => day.isToday)!;
+    expect(today.entries.map((e) => [e.name, e.daysLate])).toEqual([['Enzymes', 2], ['Photosynthesis', 4]]);
+    expect(entriesOn(cal, '2027-01-20')).toEqual([]);
+  });
+
+  test('other months show only what falls in them; undo removes a review from history', async () => {
+    await new ReviewTopic(workspace, clock).execute({ id: 'c', rating: 'good' }); // early; next due Jan 23
+    const feb = new GetCalendarMonth(workspace, clock).execute({ year: 2027, month: 2 });
+    expect(feb.days).toHaveLength(28);
+    expect(feb.days.flatMap((day) => day.entries)).toEqual([]);
+    const dec = new GetCalendarMonth(workspace, clock).execute({ year: 2026, month: 12 });
+    expect(dec.days.flatMap((day) => day.entries)).toEqual([]);
+
+    expect(entriesOn(new GetCalendarMonth(workspace, clock).execute(), '2027-01-20')).toEqual(['Enzymes:good', 'Photosynthesis:due']);
+    await new UndoLastChange(workspace).execute();
+    expect(entriesOn(new GetCalendarMonth(workspace, clock).execute(), '2027-01-20')).toEqual(['Photosynthesis:due']);
   });
 });
 

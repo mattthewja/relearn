@@ -1,8 +1,9 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
-import type { ChangeDto, LoadResultDto, TopicListDto } from '../../application/dto';
+import type { CalendarMonthDto, ChangeDto, LoadResultDto, TopicListDto } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
+import type { GetCalendarMonth } from '../../application/usecases/getCalendarMonth';
 import type { DeleteTopic } from '../../application/usecases/deleteTopic';
 import type { ListTopics } from '../../application/usecases/listTopics';
 import type { LoadTopics } from '../../application/usecases/loadTopics';
@@ -20,6 +21,7 @@ import { UserFacingError } from './userFacingError';
 export interface TopicUseCases {
   readonly load: LoadTopics;
   readonly list: ListTopics;
+  readonly calendar: GetCalendarMonth;
   readonly add: AddTopic;
   readonly review: ReviewTopic;
   readonly setNextDate: SetNextDate;
@@ -55,6 +57,15 @@ export class TopicController {
 
   list(query = ''): TopicListDto {
     return this.useCases.list.execute({ query });
+  }
+
+  /** A month of the calendar; today's month when none is given. Month 1 is January. */
+  calendar(year?: number, month?: number): CalendarMonthDto {
+    if (year === undefined || month === undefined) return this.useCases.calendar.execute();
+    if (!Number.isInteger(year) || year < 1 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) {
+      throw new UserFacingError('Choose a valid month.');
+    }
+    return this.useCases.calendar.execute({ year, month });
   }
 
   add(name: string, studied: string): Promise<ChangeDto> {

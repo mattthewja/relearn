@@ -25,6 +25,7 @@ describe('createTopic', () => {
   test('is due one day after it was studied, with a trimmed name', () => {
     expect(createTopic('t1', '  Cell respiration ', d('2027-01-16'), d('2027-01-20'))).toEqual({
       id: 't1', name: 'Cell respiration', last: '2027-01-16', stage: 0, due: '2027-01-17',
+      history: [{ date: '2027-01-16', result: 'studied' }],
     });
   });
 
@@ -106,10 +107,38 @@ test('sections', () => {
   expect(sectionOf(topic({ due: d('2027-01-22') }), today)).toBe('later');
 });
 
+describe('history', () => {
+  test('records studying, each review with its rating, and restarts', () => {
+    let t = createTopic('t1', 'A', d('2027-01-16'), d('2027-01-16'));
+    t = reviewTopic(t, 'good', d('2027-01-17'));
+    t = reviewTopic(t, 'hard', d('2027-01-20'));
+    t = reviewTopic(t, 'forgot', d('2027-01-23'));
+    t = restartTopic(t, d('2027-01-24'));
+    expect(t.history).toEqual([
+      { date: '2027-01-16', result: 'studied' },
+      { date: '2027-01-17', result: 'good' },
+      { date: '2027-01-20', result: 'hard' },
+      { date: '2027-01-23', result: 'forgot' },
+      { date: '2027-01-24', result: 'studied' },
+    ]);
+  });
+
+  test('starts from the first review for topics saved before history was kept', () => {
+    const t = reviewTopic(topic(), 'good', d('2027-01-13'));
+    expect(t.history).toEqual([{ date: '2027-01-13', result: 'good' }]);
+  });
+
+  test('renaming, notes and changing the date add nothing', () => {
+    const t = setNextDate(setNotes(renameTopic(topic(), 'B'), 'x'), d('2027-01-20'), d('2027-01-12'));
+    expect(t.history).toBeUndefined();
+  });
+});
+
 describe('validateTopics', () => {
   test('accepts good data, including files from version 0.1', () => {
     expect(validateTopics([])).toEqual([]);
     expect(validateTopics([{ id: 't1', name: 'A', last: '2027-01-16', stage: 0, due: '2027-01-17' }])).toHaveLength(1);
+    expect(validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'hard' }] }])).toHaveLength(1);
   });
 
   test('names the first problem', () => {
@@ -118,5 +147,7 @@ describe('validateTopics', () => {
     expect(() => validateTopics([{ ...topic(), stage: 5 }])).toThrow(/stage/);
     expect(() => validateTopics([{ ...topic(), notes: 5 }])).toThrow(/notes/);
     expect(() => validateTopics([topic(), topic()])).toThrow(/repeats/);
+    expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'okay' }] }])).toThrow(/history/);
+    expect(() => validateTopics([{ ...topic(), history: {} }])).toThrow(/history/);
   });
 });

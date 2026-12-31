@@ -7,6 +7,10 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- A **Calendar** view (Lists / Calendar at the top): reviews done on each day,
+  coloured by rating, and reviews coming up, with the reminder time. Each
+  topic now keeps a history of when it was studied and how each review went;
+  history starts from this version.
 - A **Preferences** window (button at the top, opens over the screen) with:
   - the theme: System, Light or Dark;
   - the daily reminder time, by the computer's clock (it was fixed at 9:00),

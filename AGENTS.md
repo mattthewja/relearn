@@ -35,6 +35,13 @@ notes, change next date, restart at 1 day, delete, undo, search. Review opens
 a panel with a box for writing down what the user remembers (never saved), a
 button to show the topic's notes, and the three ratings.
 
+Calendar (Lists / Calendar switch in the header): a month grid. Past days show
+what was done, from each topic's `history`: Good green, Hard amber, Forgot
+red, Studied (added or restarted) blue. Reviews waiting show as rings on
+their due date, or on today when late. Topics waiting for a picked date are
+not shown. Selecting a day lists its entries, and the reminder time on days
+with something due. History starts when it was added; older data has none.
+
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per
 day, from the reminder time chosen in Preferences (local computer time,
@@ -115,11 +122,17 @@ Rules:
 ## Data model
 
 ```json
-{ "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9" }
+{
+  "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9",
+  "history": [{ "date": "2027-01-15", "result": "studied" }, { "date": "2027-01-16", "result": "good" }]
+}
 ```
 
 `stage` is the number of fixed steps finished (0–4). `due` is `null` while the
 user still has to pick a date. `notes` is optional and left out when empty.
+`history` lists what was done, oldest first: `studied` (added or restarted)
+or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
+existed have none.
 
 ## Commands
 

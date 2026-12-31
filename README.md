@@ -25,6 +25,11 @@ The window has three lists: **Due now**, **Pick the next date** and
 few key points. You can rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
+Switch to **Calendar** at the top to see a month at a glance: each review
+you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
+a topic you studied), and the reviews coming up. Select a day to see its
+topics and the reminder time.
+
 Relearn lives in the system tray. Closing the window keeps it running; use
 **Quit** in the tray menu to exit. It starts hidden when you sign in, and
 shows at most one notification a day, when something is due. Open
