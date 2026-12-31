@@ -59,14 +59,28 @@ export function createTopic(id: TopicId, name: string, studied: LocalDate, today
 }
 
 /**
+ * True when a review on `today` comes before the topic is due and before its
+ * current step's wait is over. A step the user postponed by hand is not early
+ * once its own wait has passed. After the fixed steps, any day before the due
+ * date is early.
+ */
+export function isEarlyReview(topic: Topic, today: LocalDate): boolean {
+  if (topic.due === null || today >= topic.due) return false;
+  const stepEnds = dueFor(topic.stage, topic.last);
+  return stepEnds === null || today < stepEnds;
+}
+
+/**
  * The user reviewed the topic on `today`. Every wait counts from today.
- * good: next fixed step. hard: the same step again. forgot: back to 1 day.
+ * good: next fixed step, or the same step again if the review was early
+ * (remembering after 2 days doesn't show it would last a week).
+ * hard: the same step again. forgot: back to 1 day.
  * After the fixed steps, good and hard leave `due` null so the user picks.
  */
 export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate): Topic {
   let stage: Stage;
   if (rating === 'forgot') stage = 0;
-  else if (rating === 'hard') stage = topic.stage;
+  else if (rating === 'hard' || isEarlyReview(topic, today)) stage = topic.stage;
   else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
   return withHistory({ ...topic, last: today, stage, due: dueFor(stage, today) }, { date: today, result: rating });
 }

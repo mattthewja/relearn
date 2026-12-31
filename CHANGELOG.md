@@ -7,6 +7,11 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- Review a topic before it is due, from **Coming up**. The wait starts again
+  from today, and Good keeps the same wait instead of moving on.
+- Review topics from the calendar: select a day and click **Review** next to a
+  topic that is due or coming up. On today, **Review early** lists every coming
+  topic.
 - Add topics from the calendar: select the day you studied, type the topic and
   press Enter.
 - Export your topics, with notes and history, to a file you choose, and import

@@ -3,7 +3,7 @@ import { DomainError } from '../../src/domain/errors';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import { dueFor, LAST_STAGE } from '../../src/domain/schedule';
 import {
-  createTopic, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, validateTopics, type Topic,
+  createTopic, isEarlyReview, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, validateTopics, type Topic,
 } from '../../src/domain/topic';
 
 const topic = (over: Partial<Topic> = {}): Topic => ({
@@ -37,11 +37,11 @@ describe('createTopic', () => {
 
 describe('reviewTopic', () => {
   test('good walks the steps from the review day', () => {
-    let t = createTopic('t1', 'A', d('2027-01-16'), d('2027-01-16'));
-    t = reviewTopic(t, 'good', d('2027-01-17'));
-    expect([t.stage, t.last, t.due]).toEqual([1, '2027-01-17', '2027-01-20']);
-    t = reviewTopic(t, 'good', d('2027-01-25')); // 5 days late
-    expect([t.stage, t.due]).toEqual([2, '2027-02-01']);
+    let t = createTopic('t1', 'A', d('2027-01-15'), d('2027-01-15'));
+    t = reviewTopic(t, 'good', d('2027-01-16'));
+    expect([t.stage, t.last, t.due]).toEqual([1, '2027-01-16', '2027-01-19']);
+    t = reviewTopic(t, 'good', d('2027-01-24')); // 5 days late
+    expect([t.stage, t.due]).toEqual([2, '2027-01-31']);
     t = reviewTopic(t, 'good', d('2027-01-31'));
     expect([t.stage, t.due]).toEqual([3, '2027-02-28']);
     t = reviewTopic(t, 'good', d('2027-02-28'));
@@ -62,6 +62,43 @@ describe('reviewTopic', () => {
     const t = topic({ stage: 4, due: d('2027-05-01') });
     expect(reviewTopic(t, 'good', d('2027-05-01')).due).toBeNull();
     expect(reviewTopic(t, 'hard', d('2027-05-01')).due).toBeNull();
+  });
+
+  test('early: good and hard repeat the step from the review day', () => {
+    const t = topic({ stage: 2, due: d('2027-01-17') });
+    for (const rating of ['good', 'hard'] as const) {
+      const r = reviewTopic(t, rating, d('2027-01-12'));
+      expect([r.stage, r.last, r.due]).toEqual([2, '2027-01-12', '2027-01-19']);
+      expect(r.history).toEqual([{ date: '2027-01-12', result: rating }]);
+    }
+  });
+
+  test('early: forgot starts over', () => {
+    const r = reviewTopic(topic({ stage: 2, due: d('2027-01-17') }), 'forgot', d('2027-01-12'));
+    expect([r.stage, r.due]).toEqual([0, '2027-01-13']);
+  });
+
+  test('early after the fixed steps: good and hard ask for a date, forgot starts over', () => {
+    const t = topic({ stage: 4, due: d('2027-05-01') });
+    expect(isEarlyReview(t, d('2027-03-01'))).toBe(true);
+    for (const rating of ['good', 'hard'] as const) {
+      const r = reviewTopic(t, rating, d('2027-03-01'));
+      expect([r.stage, r.due]).toEqual([4, null]);
+    }
+    const r = reviewTopic(t, 'forgot', d('2027-03-01'));
+    expect([r.stage, r.due]).toEqual([0, '2027-03-02']);
+  });
+
+  test('a review is early until the due date or the end of the step, whichever is first', () => {
+    expect(isEarlyReview(topic(), d('2027-01-12'))).toBe(true);
+    expect(isEarlyReview(topic(), d('2027-01-13'))).toBe(false);
+    // Brought forward by hand: due is due.
+    expect(isEarlyReview(topic({ due: d('2027-01-11') }), d('2027-01-11'))).toBe(false);
+    // Postponed by hand: once the 3 days have passed, good moves on.
+    const postponed = topic({ due: d('2027-02-10') });
+    expect(isEarlyReview(postponed, d('2027-01-12'))).toBe(true);
+    expect(reviewTopic(postponed, 'good', d('2027-01-20'))).toMatchObject({ stage: 2, due: '2027-01-27' });
+    expect(isEarlyReview(topic({ stage: 4, due: null }), d('2027-01-12'))).toBe(false);
   });
 
   test('never changes the original', () => {

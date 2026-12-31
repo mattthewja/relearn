@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { TopicDto } from '../../application/dto';
-import { daysFrom, relativeDays } from '../format';
+import { daysFrom, relativeDays, stepWait } from '../format';
 
 const RATINGS = [
   { rating: 'forgot', label: 'Forgot' },
@@ -30,6 +30,8 @@ export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
     return due === null ? 'pick a date' : `due ${relativeDays(daysFrom(today, due))}`;
   };
 
+  const wait = stepWait(topic);
+
   return (
     <div className="panel review">
       <label className="label" htmlFor={id}>What do you remember? (Not saved)</label>
@@ -37,7 +39,7 @@ export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
         placeholder="Write down everything you remember, before you look anything up." />
 
       {!topic.notes && (
-        <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
+        <p className="hint">Then check it against your material. Add notes from ⋯ in Lists to see them here next time.</p>
       )}
       {topic.notes && !notesShown && (
         <button type="button" className="self-start" onClick={() => setNotesShown(true)}>Check my notes</button>
@@ -52,6 +54,7 @@ export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
       </AnimatePresence>
 
       <div className="label">How did it go?</div>
+      {topic.reviewIsEarly && wait && <p className="hint">This review is early, so Good keeps the {wait} wait.</p>}
       <div className="ratings">
         {RATINGS.map(({ rating, label }) => (
           <motion.button key={rating} type="button" className={rating === 'good' ? 'primary' : ''}

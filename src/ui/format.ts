@@ -1,7 +1,7 @@
 // Turning DTO data into words for the screen.
 import type { ChangeDto, TopicDto } from '../application/dto';
 
-const REVIEW_NAMES = ['1-day review', '3-day review', '1-week review', '1-month review'];
+const STEP_WAITS = ['1-day', '3-day', '1-week', '1-month'];
 
 /** "YYYY-MM-DD" as a local Date, for display only. */
 function toDate(iso: string): Date {
@@ -33,8 +33,14 @@ export function daysFrom(today: string, iso: string): number {
   return Math.round((toDate(iso).getTime() - toDate(today).getTime()) / 86_400_000);
 }
 
+/** The wait of the step a topic is on, e.g. "3-day"; null after the fixed steps. */
+export function stepWait(topic: TopicDto): string | null {
+  return topic.onFixedSteps ? STEP_WAITS[topic.stage] ?? null : null;
+}
+
 export function reviewName(topic: TopicDto): string {
-  return topic.onFixedSteps ? REVIEW_NAMES[topic.stage] ?? '' : 'date you picked';
+  const wait = stepWait(topic);
+  return wait ? `${wait} review` : 'date you picked';
 }
 
 /** A 24-hour "HH:MM" time in the user's own format, e.g. "6:30 PM" or "18:30". */
