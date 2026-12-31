@@ -1,0 +1,59 @@
+# Pushing a version tag such as v0.2.0 runs all checks, builds the installer
+# and prepares a DRAFT release. Nothing is public until a maintainer publishes
+# the draft on GitHub.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Check the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag matches package.json and is on main
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main."
+            exit 1
+          fi
+      - name: The changelog has notes for this version
+        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}"
+
+  build:
+    needs: verify
+    uses: ./.github/workflows/ci.yml
+
+  draft:
+    name: Prepare the draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # download the installer from this run
+      contents: write # create the draft
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: gh run download "$GITHUB_RUN_ID" --name windows-installer --dir installer
+      - run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" installer/*-setup.exe
+          --draft --verify-tag --title "Relearn ${GITHUB_REF_NAME#v}" --notes-file notes.md
