@@ -1,6 +1,8 @@
 import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
-import type { Autostart, DataLocation, Notifier } from '../../application/ports';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import type { AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, WindowTheme } from '../../application/ports';
+import type { Theme } from '../../application/settings';
 import { appInfo, revealDataFile } from './dataFiles';
 
 export class TauriNotifier implements Notifier {
@@ -26,5 +28,19 @@ export class TauriAutostart implements Autostart {
 export class TauriDataLocation implements DataLocation {
   revealTopicsFile(): Promise<void> {
     return revealDataFile('topics.json');
+  }
+}
+
+/** The window frame (title bar); the page follows the theme through CSS. */
+export class TauriWindowTheme implements WindowTheme {
+  apply(theme: Theme): Promise<void> {
+    return getCurrentWindow().setTheme(theme === 'system' ? null : theme);
+  }
+}
+
+export class TauriAppInfo implements AppInfoSource {
+  async details(): Promise<AppDetails> {
+    const { version, dataFolder } = await appInfo();
+    return { version, dataFolder };
   }
 }

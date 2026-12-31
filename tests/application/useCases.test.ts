@@ -10,13 +10,17 @@ import { LoadTopics } from '../../src/application/usecases/loadTopics';
 import { RenameTopic } from '../../src/application/usecases/renameTopic';
 import { ReviewTopic } from '../../src/application/usecases/reviewTopic';
 import { SetNextDate } from '../../src/application/usecases/setNextDate';
-import { ApplyStartupSettings, GetSettings, SetOpenAtLogin } from '../../src/application/usecases/settingsUseCases';
+import {
+  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
+} from '../../src/application/usecases/settingsUseCases';
 import { SetTopicNotes } from '../../src/application/usecases/setTopicNotes';
 import { UndoLastChange } from '../../src/application/usecases/undoLastChange';
 import { localDateOf, parseLocalDate as d, type LocalDate } from '../../src/domain/localDate';
+import { DEFAULT_SETTINGS } from '../../src/application/settings';
+import { parseTimeOfDay } from '../../src/domain/timeOfDay';
 import type { Topic } from '../../src/domain/topic';
 import {
-  MemoryAutostart, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository,
+  MemoryAppInfo, MemoryAutostart, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository, MemoryWindowTheme,
 } from '../../src/infrastructure/memory/memoryAdapters';
 
 class FixedClock implements Clock {
@@ -155,6 +159,40 @@ describe('CheckDailyReminder', () => {
     expect(notifier.sent).toHaveLength(1);
   });
 
+  test('uses the chosen reminder time on the local clock', async () => {
+    const settings = new MemorySettingsRepository({ ...DEFAULT_SETTINGS, reminderTime: parseTimeOfDay('18:30') });
+    const notifier = new MemoryNotifier();
+    const check = new CheckDailyReminder(workspace, settings, notifier, clock);
+    clock.moment = new Date(2027, 0, 20, 18, 29);
+    expect(await check.execute()).toBe(false);
+    clock.moment = new Date(2027, 0, 20, 18, 30);
+    expect(await check.execute()).toBe(true);
+  });
+
+  test('a new time applies today if today\'s reminder has not been shown', async () => {
+    const settings = new MemorySettingsRepository();
+    const notifier = new MemoryNotifier();
+    const check = new CheckDailyReminder(workspace, settings, notifier, clock);
+    clock.moment = new Date(2027, 0, 20, 7, 15);
+    expect(await check.execute()).toBe(false);
+    await new SetReminderTime(settings).execute({ time: parseTimeOfDay('07:00') });
+    expect(await check.execute()).toBe(true);
+    await new SetReminderTime(settings).execute({ time: parseTimeOfDay('06:00') });
+    expect(await check.execute()).toBe(false);
+    expect(notifier.sent).toHaveLength(1);
+  });
+
+  test('stays quiet while reminders are off, and can remind today once turned on', async () => {
+    const settings = new MemorySettingsRepository({ ...DEFAULT_SETTINGS, remindersOn: false });
+    const notifier = new MemoryNotifier();
+    const check = new CheckDailyReminder(workspace, settings, notifier, clock);
+    clock.moment = new Date(2027, 0, 20, 10, 0);
+    expect(await check.execute()).toBe(false);
+    expect((await settings.load()).lastNotified).toBeNull();
+    await new SetRemindersOn(settings).execute({ enabled: true });
+    expect(await check.execute()).toBe(true);
+  });
+
   test('stays quiet when nothing is due', async () => {
     const notifier = new MemoryNotifier();
     clock.moment = new Date(2027, 0, 18, 12, 0);
@@ -167,13 +205,44 @@ describe('settings', () => {
   test('open at sign-in is applied only where available', async () => {
     const settings = new MemorySettingsRepository();
     const unavailable = new MemoryAutostart(false);
-    expect(await new GetSettings(settings, unavailable).execute()).toEqual({ openAtLogin: true, canChangeOpenAtLogin: false, reminderHour: 9 });
+    expect(await new GetSettings(settings, unavailable).execute()).toEqual({
+      openAtLogin: true, canChangeOpenAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system',
+    });
     await new SetOpenAtLogin(settings, unavailable).execute({ enabled: false });
     expect(unavailable.enabled).toBeNull();
     expect((await settings.load()).openAtLogin).toBe(false);
 
+    await new SetReminderTime(settings).execute({ time: parseTimeOfDay('20:15') });
+    expect((await new GetSettings(settings, unavailable).execute()).reminderTime).toBe('20:15');
+
     const available = new MemoryAutostart(true);
-    await new ApplyStartupSettings(settings, available).execute();
+    await new ApplyStartupSettings(settings, available, new MemoryWindowTheme()).execute();
     expect(available.enabled).toBe(false);
+  });
+
+  test('the theme is saved and applied to the window, now and at launch', async () => {
+    const settings = new MemorySettingsRepository();
+    const window = new MemoryWindowTheme();
+    await new SetTheme(settings, window).execute({ theme: 'dark' });
+    expect(window.applied).toBe('dark');
+    expect((await new GetSettings(settings, new MemoryAutostart()).execute()).theme).toBe('dark');
+
+    const atLaunch = new MemoryWindowTheme();
+    await new ApplyStartupSettings(settings, new MemoryAutostart(false), atLaunch).execute();
+    expect(atLaunch.applied).toBe('dark');
+  });
+
+  test('a failing autostart does not stop the theme being applied at launch', async () => {
+    const failing = new MemoryAutostart(true);
+    failing.setEnabled = async () => { throw new Error('registry refused'); };
+    const window = new MemoryWindowTheme();
+    const settings = new MemorySettingsRepository({ ...DEFAULT_SETTINGS, theme: 'light' });
+    await expect(new ApplyStartupSettings(settings, failing, window).execute()).rejects.toThrow('registry refused');
+    expect(window.applied).toBe('light');
+  });
+
+  test('about shows the version and data folder', async () => {
+    const info = new MemoryAppInfo({ version: '0.2.0', dataFolder: 'C:/Data/Relearn' });
+    expect(await new GetAbout(info).execute()).toEqual({ version: '0.2.0', dataFolder: 'C:/Data/Relearn' });
   });
 });

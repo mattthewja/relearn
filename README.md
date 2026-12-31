@@ -26,9 +26,12 @@ few key points. You can rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
 Relearn lives in the system tray. Closing the window keeps it running; use
-**Quit** in the tray menu to exit. It starts hidden when you sign in (you can
-turn that off at the bottom of the window), and shows at most one notification
-a day, from 9:00, when something is due.
+**Quit** in the tray menu to exit. It starts hidden when you sign in, and
+shows at most one notification a day, when something is due. Open
+**Preferences** at the top of the window to choose a light or dark theme,
+change the reminder time (by your computer's clock, 9:00 AM unless you change
+it) or turn reminders off, stop Relearn opening at sign-in, or open the folder
+where your topics are kept, to back them up.
 
 ## Install
 

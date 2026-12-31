@@ -1,12 +1,12 @@
 import { LayoutGroup, MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Container } from '../composition/container';
 import { AddTopicForm } from './components/AddTopicForm';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
-import { SettingsFooter } from './components/SettingsFooter';
+import { PreferencesDialog } from './components/PreferencesDialog';
 import { ToastBar } from './components/ToastBar';
 import { TopicSection } from './components/TopicSection';
-import { longDate } from './format';
+import { clockTime, longDate } from './format';
 import { useRelearn } from './hooks/useRelearn';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -16,9 +16,11 @@ function isTyping(target: EventTarget | null): boolean {
 export function App({ container }: { container: Container }) {
   const app = useRelearn(container);
   const { status, list, settings, toast, query, setQuery, panel, setPanel, undo, change, topics } = app;
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (preferencesOpen) return; // the dialog handles its own keys
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !isTyping(e.target)) {
         e.preventDefault();
         void undo();
@@ -29,7 +31,7 @@ export function App({ container }: { container: Container }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [undo, panel, setPanel]);
+  }, [undo, panel, setPanel, preferencesOpen]);
 
   if (!list) return null;
   const ready = status.kind === 'ready';
@@ -40,8 +42,12 @@ export function App({ container }: { container: Container }) {
     <MotionConfig reducedMotion="user">
       <main>
         <header>
-          <h1>Relearn</h1>
-          <p className="muted">{longDate(list.today)}</p>
+          <div>
+            <h1>Relearn</h1>
+            <p className="muted">{longDate(list.today)}</p>
+          </div>
+          <button type="button" className="link" aria-haspopup="dialog"
+            onClick={() => setPreferencesOpen(true)}>Preferences</button>
         </header>
 
         {status.kind === 'unreadable' && (
@@ -70,9 +76,28 @@ export function App({ container }: { container: Container }) {
           <TopicSection title="Coming up" topics={list.later} today={list.today} app={app} />
         </LayoutGroup>
 
-        {settings && <SettingsFooter settings={settings} onOpenAtLoginChange={(on) => void app.setOpenAtLogin(on)} />}
+        {settings && (
+          <footer>
+            <p className="muted">
+              {settings.remindersOn
+                ? <>Relearn stays in the tray and reminds you once a day from {clockTime(settings.reminderTime)} when
+                  something is due.</>
+                : 'Relearn stays in the tray. Daily reminders are off.'}{' '}
+              Change this in Preferences.
+            </p>
+          </footer>
+        )}
       </main>
       <ToastBar toast={toast} onUndo={() => void undo()} />
+      {settings && (
+        <PreferencesDialog open={preferencesOpen} settings={settings} about={app.about}
+          onThemeChange={app.setTheme}
+          onRemindersOnChange={app.setRemindersOn}
+          onReminderTimeChange={app.setReminderTime}
+          onShowDataFolder={() => void app.revealDataFile()}
+          onOpenAtLoginChange={app.setOpenAtLogin}
+          onClose={() => setPreferencesOpen(false)} />
+      )}
     </MotionConfig>
   );
 }

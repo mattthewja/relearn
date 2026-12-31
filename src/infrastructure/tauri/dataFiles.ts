@@ -23,6 +23,8 @@ export interface AppInfo {
   /** True in installed builds, false in development. */
   readonly packaged: boolean;
   readonly version: string;
+  /** The folder that holds the data files. */
+  readonly dataFolder: string;
 }
 
 export const appInfo = () => invoke<AppInfo>('app_info');

@@ -37,8 +37,10 @@ export function reviewName(topic: TopicDto): string {
   return topic.onFixedSteps ? REVIEW_NAMES[topic.stage] ?? '' : 'date you picked';
 }
 
-export function reminderTime(hour: number): string {
-  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+/** A 24-hour "HH:MM" time in the user's own format, e.g. "6:30 PM" or "18:30". */
+export function clockTime(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number) as [number, number];
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 /** The toast message for a change. */

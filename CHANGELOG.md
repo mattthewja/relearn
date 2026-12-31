@@ -7,6 +7,12 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- A **Preferences** window (button at the top, opens over the screen) with:
+  - the theme: System, Light or Dark;
+  - the daily reminder time, by the computer's clock (it was fixed at 9:00),
+    and a switch to turn reminders off;
+  - whether Relearn opens at sign-in;
+  - the version, the data folder and a button to open it.
 - Rate each review as Good, Hard or Forgot. Hard repeats the same wait;
   Forgot starts over at 1 day.
 - Notes on each topic, shown on its card and during review.

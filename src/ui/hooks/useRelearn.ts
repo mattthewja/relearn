@@ -1,6 +1,6 @@
 // Screen state, kept in one place. Every change goes through the controllers.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
+import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
 import { describeChange } from '../format';
 
@@ -28,6 +28,7 @@ export function useRelearn(container: Container) {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<TopicListDto | null>(null);
   const [settings, setSettings] = useState<SettingsDto | null>(null);
+  const [about, setAbout] = useState<AboutDto | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [panel, setPanel] = useState<OpenPanel>(null);
   const queryRef = useRef(query);
@@ -50,12 +51,15 @@ export function useRelearn(container: Container) {
     let stop: (() => void) | undefined;
     let cancelled = false;
     (async () => {
-      const result = await topics.load();
+      // Settings load alongside the topics, so the chosen theme shows at once.
+      const [result, loadedSettings] = await Promise.all([topics.load(), settingsController.get()]);
       if (cancelled) return;
+      setSettings(loadedSettings);
       setStatus(result.ok ? { kind: 'ready' } : { kind: 'unreadable', location: result.location, reason: result.reason });
       refresh();
-      setSettings(await settingsController.get());
       stop = container.start();
+      settingsController.about().then((info) => { if (!cancelled) setAbout(info); })
+        .catch((err) => console.error('Could not read app details', err));
     })();
     return () => { cancelled = true; stop?.(); };
   }, [container, topics, settingsController, refresh]);
@@ -86,14 +90,48 @@ export function useRelearn(container: Container) {
 
   const undo = useCallback(() => change(() => topics.undo()), [change, topics]);
 
-  const setOpenAtLogin = useCallback(async (enabled: boolean) => {
-    await settingsController.setOpenAtLogin(enabled);
-    setSettings(await settingsController.get());
-  }, [settingsController]);
+  /** Save a setting, then re-read all settings. Errors are shown in the toast. */
+  const saveSetting = useCallback(async (save: () => Promise<void>) => {
+    try {
+      await save();
+      setSettings(await settingsController.get());
+      return true;
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), false);
+      return false;
+    }
+  }, [settingsController, showToast]);
+
+  const setOpenAtLogin = useCallback(
+    (enabled: boolean) => saveSetting(() => settingsController.setOpenAtLogin(enabled)),
+    [saveSetting, settingsController],
+  );
+
+  const setReminderTime = useCallback(
+    (time: string) => saveSetting(() => settingsController.setReminderTime(time)),
+    [saveSetting, settingsController],
+  );
+
+  const setRemindersOn = useCallback(
+    (enabled: boolean) => saveSetting(() => settingsController.setRemindersOn(enabled)),
+    [saveSetting, settingsController],
+  );
+
+  const setTheme = useCallback(
+    (theme: string) => saveSetting(() => settingsController.setTheme(theme)),
+    [saveSetting, settingsController],
+  );
+
+  // The page's colours follow the theme through CSS `color-scheme`.
+  const theme = settings?.theme ?? 'system';
+  useEffect(() => {
+    if (theme === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   return {
-    status, list, settings, toast, panel, query,
-    setQuery, setPanel, change, undo, setOpenAtLogin,
+    status, list, settings, about, toast, panel, query,
+    setQuery, setPanel, change, undo, setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
     topics,

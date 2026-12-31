@@ -2,7 +2,7 @@
 // adapters implement them; use cases depend only on these.
 import type { LocalDate } from '../domain/localDate';
 import type { Topic } from '../domain/topic';
-import type { Settings } from './settings';
+import type { Settings, Theme } from './settings';
 
 /** Stores the whole list of topics. */
 export interface TopicRepository {
@@ -41,4 +41,19 @@ export interface Autostart {
 export interface DataLocation {
   /** Show the topics file in the system file manager. */
   revealTopicsFile(): Promise<void>;
+}
+
+export interface WindowTheme {
+  /** Match the window frame to the theme ("system" follows the computer). */
+  apply(theme: Theme): Promise<void>;
+}
+
+export interface AppDetails {
+  readonly version: string;
+  /** Where the data files are kept, for showing to the user. */
+  readonly dataFolder: string;
+}
+
+export interface AppInfoSource {
+  details(): Promise<AppDetails>;
 }
