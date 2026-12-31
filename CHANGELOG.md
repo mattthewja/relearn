@@ -10,6 +10,12 @@ Notable changes to Relearn are recorded here. The format follows
 - Closing a review, by accident or not, no longer loses what you wrote. The
   topic shows **Continue review** and the text is back when you open it, until
   you rate it or quit Relearn.
+- Relearn now opens at sign-in after a new install even if you haven't opened it
+  yet.
+- Turning Relearn off in Windows' **Startup apps** settings is respected. Before,
+  Relearn turned itself back on the next time it ran.
+- **Preferences** shows whether Relearn will really open at sign-in, and says so
+  if it can't.
 
 ## 0.3.0 - 2026-12-31
 

@@ -1,7 +1,7 @@
 // In-memory adapters: used by tests, and when the page runs in a plain
 // browser (npm run dev) instead of inside the Tauri app.
 import type {
-  AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, PickedTopics, SettingsRepository, TopicFiles,
+  AppDetails, AppInfoSource, Autostart, AutostartState, DataLocation, Notifier, PickedTopics, SettingsRepository, TopicFiles,
   TopicRepository, WindowTheme,
 } from '../../application/ports';
 import { DEFAULT_SETTINGS, type Settings, type Theme } from '../../application/settings';
@@ -47,15 +47,18 @@ export class MemoryNotifier implements Notifier {
 }
 
 export class MemoryAutostart implements Autostart {
-  enabled: boolean | null = null;
-  constructor(private readonly available = false) {}
+  constructor(private readonly available = false, public current: AutostartState = 'off') {}
 
   async isAvailable(): Promise<boolean> {
     return this.available;
   }
 
+  async state(): Promise<AutostartState> {
+    return this.current;
+  }
+
   async setEnabled(enabled: boolean): Promise<void> {
-    this.enabled = enabled;
+    this.current = enabled ? 'on' : 'off';
   }
 }
 

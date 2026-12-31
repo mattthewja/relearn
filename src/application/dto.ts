@@ -100,7 +100,10 @@ export type LoadResultDto =
   | { readonly ok: false; readonly location: string; readonly reason: string };
 
 export interface SettingsDto {
+  /** Whether the system will really open Relearn at sign-in, not only the saved choice. */
   readonly openAtLogin: boolean;
+  /** Why it won't although the user chose it. blocked: turned off in the system's settings. failed: it has no entry. */
+  readonly openAtLoginProblem: 'blocked' | 'failed' | null;
   readonly canChangeOpenAtLogin: boolean;
   readonly remindersOn: boolean;
   /** Local 24-hour "HH:MM". */

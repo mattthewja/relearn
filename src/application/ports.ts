@@ -32,9 +32,17 @@ export interface Notifier {
   notify(title: string, body: string): Promise<void>;
 }
 
+/**
+ * on: the system will start Relearn at sign-in. off: it has no entry for this
+ * copy. blocked: the user turned it off in the system's own settings.
+ */
+export type AutostartState = 'on' | 'off' | 'blocked';
+
 export interface Autostart {
   /** False where starting at sign-in can't be set, such as development builds. */
   isAvailable(): Promise<boolean>;
+  state(): Promise<AutostartState>;
+  /** Turning it on also lifts a block, so do that only when the user asks. */
   setEnabled(enabled: boolean): Promise<void>;
 }
 

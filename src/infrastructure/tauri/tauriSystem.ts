@@ -1,9 +1,9 @@
-import { disable, enable, isEnabled } from '@tauri-apps/plugin-autostart';
+import { disable, enable } from '@tauri-apps/plugin-autostart';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, WindowTheme } from '../../application/ports';
+import type { AppDetails, AppInfoSource, Autostart, AutostartState, DataLocation, Notifier, WindowTheme } from '../../application/ports';
 import type { Theme } from '../../application/settings';
-import { appInfo, revealDataFile } from './dataFiles';
+import { appInfo, revealDataFile, startupState } from './dataFiles';
 
 export class TauriNotifier implements Notifier {
   async notify(title: string, body: string): Promise<void> {
@@ -19,8 +19,11 @@ export class TauriAutostart implements Autostart {
     return (await appInfo()).packaged;
   }
 
+  state(): Promise<AutostartState> {
+    return startupState();
+  }
+
   async setEnabled(enabled: boolean): Promise<void> {
-    if ((await isEnabled()) === enabled) return;
     await (enabled ? enable() : disable());
   }
 }

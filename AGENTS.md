@@ -171,7 +171,10 @@ data.
 - Notifications, start at sign-in and the app ID behave fully only in the
   installed build: test them there.
 - Start at sign-in uses `tauri-plugin-autostart` with the `--hidden` flag;
-  only installed builds register it.
+  only installed builds register it. The app repairs a missing entry at launch;
+  the installer adds it on a new install (`src-tauri/windows/hooks.nsh`). Never
+  turn it back on at launch if the user turned it off in Windows' settings
+  (`startup.rs` tells the two apart). `--hidden` is in both places.
 - Some Linux desktops hide tray icons; the single-instance plugin makes
   relaunching reopen the window.
 
