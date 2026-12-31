@@ -111,9 +111,12 @@ function StartupSection({ settings, onChange }: { settings: SettingsDto; onChang
         <span>Open Relearn when I sign in</span>
       </label>
       <p className="hint">
-        {settings.canChangeOpenAtLogin
-          ? 'Relearn starts in the tray, so it can remind you without opening a window.'
-          : 'Opening at sign-in works in the installed app only.'}
+        {!settings.canChangeOpenAtLogin && 'Opening at sign-in works in the installed app only.'}
+        {settings.canChangeOpenAtLogin && {
+          none: 'Relearn starts in the tray, so it can remind you without opening a window.',
+          blocked: 'Turned off in your computer’s startup settings. Tick the box to turn it on again.',
+          failed: 'Relearn couldn’t set itself to open at sign-in. Tick the box to try again.',
+        }[settings.openAtLoginProblem ?? 'none']}
       </p>
     </section>
   );

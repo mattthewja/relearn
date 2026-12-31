@@ -1,6 +1,6 @@
 import type { TimeOfDay } from '../../domain/timeOfDay';
 import type { AboutDto, SettingsDto } from '../dto';
-import type { AppInfoSource, Autostart, SettingsRepository, WindowTheme } from '../ports';
+import type { AppInfoSource, Autostart, AutostartState, SettingsRepository, WindowTheme } from '../ports';
 import type { Settings, Theme } from '../settings';
 
 export class GetSettings {
@@ -8,8 +8,12 @@ export class GetSettings {
 
   async execute(): Promise<SettingsDto> {
     const [settings, available] = await Promise.all([this.settings.load(), this.autostart.isAvailable()]);
+    const wanted = settings.openAtLogin;
+    // Not being able to read it must not keep the other settings from loading.
+    const state: AutostartState = available ? await this.autostart.state().catch(() => 'off') : 'on';
     return {
-      openAtLogin: settings.openAtLogin,
+      openAtLogin: wanted && state === 'on',
+      openAtLoginProblem: !wanted || state === 'on' ? null : state === 'blocked' ? 'blocked' : 'failed',
       canChangeOpenAtLogin: available,
       remindersOn: settings.remindersOn,
       reminderTime: settings.reminderTime,
@@ -52,11 +56,17 @@ export class SetTheme {
   }
 }
 
+/** Turn starting at sign-in on or off, and check that the system took it. */
+async function applyAutostart(autostart: Autostart, enabled: boolean): Promise<void> {
+  await autostart.setEnabled(enabled);
+  if (enabled && (await autostart.state()) !== 'on') throw new Error("Relearn couldn't be set to open at sign-in.");
+}
+
 export class SetOpenAtLogin {
   constructor(private readonly settings: SettingsRepository, private readonly autostart: Autostart) {}
 
   async execute({ enabled }: { readonly enabled: boolean }): Promise<void> {
-    if (await this.autostart.isAvailable()) await this.autostart.setEnabled(enabled);
+    if (await this.autostart.isAvailable()) await applyAutostart(this.autostart, enabled);
     await update(this.settings, { openAtLogin: enabled });
   }
 }
@@ -64,6 +74,7 @@ export class SetOpenAtLogin {
 /**
  * At launch, make the system match the settings: the start-at-sign-in entry
  * and the window frame's theme. Each part is tried even if another fails.
+ * If the user turned Relearn off in the system's own settings, that stays.
  */
 export class ApplyStartupSettings {
   constructor(
@@ -76,10 +87,16 @@ export class ApplyStartupSettings {
     const settings = await this.settings.load();
     const results = await Promise.allSettled([
       this.window.apply(settings.theme),
-      (async () => { if (await this.autostart.isAvailable()) await this.autostart.setEnabled(settings.openAtLogin); })(),
+      this.applyOpenAtLogin(settings.openAtLogin),
     ]);
     const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failed) throw failed.reason;
+  }
+
+  private async applyOpenAtLogin(wanted: boolean): Promise<void> {
+    if (!(await this.autostart.isAvailable())) return;
+    const state = await this.autostart.state();
+    if (wanted ? state === 'off' : state !== 'off') await applyAutostart(this.autostart, wanted);
   }
 }
 

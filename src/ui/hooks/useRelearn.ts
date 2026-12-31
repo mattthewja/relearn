@@ -90,6 +90,11 @@ export function useRelearn(container: Container) {
 
   const undo = useCallback(() => change(() => topics.undo()), [change, topics]);
 
+  /** Read the settings again: some, like opening at sign-in, can change outside Relearn. */
+  const refreshSettings = useCallback(() => {
+    settingsController.get().then(setSettings).catch((err) => console.error('Could not read settings', err));
+  }, [settingsController]);
+
   /** Save a setting, then re-read all settings. Errors are shown in the toast. */
   const saveSetting = useCallback(async (save: () => Promise<void>) => {
     try {
@@ -131,7 +136,7 @@ export function useRelearn(container: Container) {
 
   return {
     status, list, settings, about, toast, panel, query,
-    setQuery, setPanel, change, undo, setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
+    setQuery, setPanel, change, undo, refreshSettings, setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
     topics, transfer,

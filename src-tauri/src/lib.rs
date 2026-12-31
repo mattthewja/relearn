@@ -3,6 +3,7 @@
 // and import dialogs.
 // All study logic lives in the TypeScript application layer.
 
+mod startup;
 mod storage;
 mod transfer;
 
@@ -89,6 +90,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            startup::startup_state,
             storage::read_data,
             storage::write_data,
             storage::reveal_data,

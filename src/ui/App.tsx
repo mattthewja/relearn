@@ -62,7 +62,7 @@ export function App({ container }: { container: Container }) {
               </button>
             </div>
             <button type="button" className="link" aria-haspopup="dialog"
-              onClick={() => setPreferencesOpen(true)}>Preferences</button>
+              onClick={() => { app.refreshSettings(); setPreferencesOpen(true); }}>Preferences</button>
           </div>
         </header>
 

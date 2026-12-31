@@ -27,4 +27,7 @@ export interface AppInfo {
   readonly dataFolder: string;
 }
 
+/** Whether the system will start Relearn at sign-in. */
+export const startupState = () => invoke<'on' | 'off' | 'blocked'>('startup_state');
+
 export const appInfo = () => invoke<AppInfo>('app_info');

@@ -273,18 +273,47 @@ describe('settings', () => {
     const settings = new MemorySettingsRepository();
     const unavailable = new MemoryAutostart(false);
     expect(await new GetSettings(settings, unavailable).execute()).toEqual({
-      openAtLogin: true, canChangeOpenAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system',
+      openAtLogin: true, openAtLoginProblem: null, canChangeOpenAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system',
     });
     await new SetOpenAtLogin(settings, unavailable).execute({ enabled: false });
-    expect(unavailable.enabled).toBeNull();
+    expect(unavailable.current).toBe('off');
     expect((await settings.load()).openAtLogin).toBe(false);
 
     await new SetReminderTime(settings).execute({ time: parseTimeOfDay('20:15') });
     expect((await new GetSettings(settings, unavailable).execute()).reminderTime).toBe('20:15');
 
-    const available = new MemoryAutostart(true);
+    const available = new MemoryAutostart(true, 'on');
     await new ApplyStartupSettings(settings, available, new MemoryWindowTheme()).execute();
-    expect(available.enabled).toBe(false);
+    expect(available.current).toBe('off');
+  });
+
+  test('at launch, a missing sign-in entry is put back', async () => {
+    const settings = new MemorySettingsRepository();
+    const autostart = new MemoryAutostart(true, 'off');
+    await new ApplyStartupSettings(settings, autostart, new MemoryWindowTheme()).execute();
+    expect(autostart.current).toBe('on');
+    expect(await new GetSettings(settings, autostart).execute()).toMatchObject({ openAtLogin: true, openAtLoginProblem: null });
+  });
+
+  test('turned off in the system settings stays off until the user turns it on in Relearn', async () => {
+    const settings = new MemorySettingsRepository();
+    const autostart = new MemoryAutostart(true, 'blocked');
+    await new ApplyStartupSettings(settings, autostart, new MemoryWindowTheme()).execute();
+    expect(autostart.current).toBe('blocked');
+    expect(await new GetSettings(settings, autostart).execute()).toMatchObject({ openAtLogin: false, openAtLoginProblem: 'blocked' });
+    await new SetOpenAtLogin(settings, autostart).execute({ enabled: true });
+    expect(autostart.current).toBe('on');
+  });
+
+  test('if the system does not take the entry, the user is told and the other settings still load', async () => {
+    const settings = new MemorySettingsRepository();
+    const autostart = new MemoryAutostart(true, 'off');
+    autostart.setEnabled = async () => {};
+    await expect(new SetOpenAtLogin(settings, autostart).execute({ enabled: true })).rejects.toThrow("couldn't be set");
+    await expect(new ApplyStartupSettings(settings, autostart, new MemoryWindowTheme()).execute()).rejects.toThrow();
+    autostart.state = async () => { throw new Error('registry refused'); };
+    expect(await new GetSettings(settings, autostart).execute())
+      .toMatchObject({ openAtLogin: false, openAtLoginProblem: 'failed', theme: 'system' });
   });
 
   test('the theme is saved and applied to the window, now and at launch', async () => {

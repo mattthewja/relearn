@@ -3,6 +3,17 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- Relearn now opens at sign-in after a new install even if you haven't opened it
+  yet.
+- Turning Relearn off in Windows' **Startup apps** settings is respected. Before,
+  Relearn turned itself back on the next time it ran.
+- **Preferences** shows whether Relearn will really open at sign-in, and says so
+  if it can't.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
