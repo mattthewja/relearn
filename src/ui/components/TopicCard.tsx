@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import type { TopicDto } from '../../application/dto';
+import { hasDraft } from '../drafts';
 import { nextDay, relativeDays, reviewName, shortDate } from '../format';
 import type { OpenPanel, Relearn } from '../hooks/useRelearn';
 import { ActionsMenu } from './ActionsMenu';
@@ -33,10 +34,11 @@ function Meta({ topic, today }: { topic: TopicDto; today: string }) {
 }
 
 export function TopicCard({ topic, today, app }: Props) {
-  const { panel, setPanel, change, topics } = app;
+  const { panel, setPanel, change, topics, drafts } = app;
   const open = (kind: NonNullable<OpenPanel>['kind']) => panel?.id === topic.id && panel.kind === kind;
   const show = (kind: NonNullable<OpenPanel>['kind']) => setPanel({ id: topic.id, kind });
   const close = () => setPanel(null);
+  const started = hasDraft(drafts, topic.id);
   const menuOpen = open('menu');
 
   return (
@@ -59,8 +61,8 @@ export function TopicCard({ topic, today, app }: Props) {
         </div>
         {topic.section !== 'pick' && !open('review') && (
           <motion.button type="button" className={topic.section === 'due' ? 'primary' : ''}
-            aria-label={`Review ${topic.name}`} whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
-            Review
+            aria-label={`${started ? 'Continue review of' : 'Review'} ${topic.name}`} whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
+            {started ? 'Continue review' : 'Review'}
           </motion.button>
         )}
         <button type="button" className="link" title="More actions" aria-label={`More actions for ${topic.name}`}
@@ -90,7 +92,8 @@ export function TopicCard({ topic, today, app }: Props) {
       </Collapse>
       <Collapse open={open('review') && topic.section !== 'pick'}>
         <ReviewPanel topic={topic} today={today} onCancel={close}
-          onRate={(rating) => change(() => topics.review(topic.id, rating))} />
+          draft={drafts[topic.id] ?? ''} onDraft={(text) => app.setDraft(topic.id, text)}
+          onRate={(rating) => void app.rate(topic.id, rating)} />
       </Collapse>
     </motion.li>
   );
