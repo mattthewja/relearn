@@ -5,9 +5,18 @@ Notable changes to Relearn are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Rate each review as Good, Hard or Forgot. Hard repeats the same wait;
+  Forgot starts over at 1 day.
+- Notes on each topic, shown on its card and during review.
+- A review panel with a box for writing down what you remember before
+  checking your notes. What you write there is not saved.
+
 ### Changed
 
 - The Windows installer is now named `Relearn-Setup-<version>.exe`.
+- **Reviewed** is now **Review**, which opens the review panel.
 
 ## 0.1.0 - 2026-12-30
 

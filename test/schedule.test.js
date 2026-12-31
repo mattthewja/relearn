@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  newTopic, review, setDue, restart, rename, sectionOf, dueCount, problemWith,
+  newTopic, review, setDue, restart, rename, setNotes, sectionOf, dueCount, problemWith,
 } from '../src/schedule.js';
 
 test('a new topic is due one day after it was studied', () => {
@@ -62,6 +62,43 @@ test('sections and due count', () => {
   ];
   assert.deepEqual(topics.map((t) => sectionOf(t, today)), ['due', 'due', 'pick', 'later']);
   assert.equal(dueCount(topics, today), 2);
+});
+
+test('hard repeats the same step, counted from today', () => {
+  const t = { id: 'a', name: 'A', last: '2027-01-10', stage: 1, due: '2027-01-13' };
+  const hard = review(t, '2027-01-15', 'hard');
+  assert.deepEqual([hard.stage, hard.last, hard.due], [1, '2027-01-15', '2027-01-18']);
+  const hardFirst = review(newTopic('b', 'B', '2027-01-10'), '2027-01-11', 'hard');
+  assert.deepEqual([hardFirst.stage, hardFirst.due], [0, '2027-01-12']);
+  const hardMonth = review({ ...t, stage: 3, due: '2027-02-10' }, '2027-02-10', 'hard');
+  assert.deepEqual([hardMonth.stage, hardMonth.due], [3, '2027-03-10']);
+});
+
+test('forgot starts over at 1 day, even after the fixed steps', () => {
+  const t = { id: 'a', name: 'A', last: '2027-01-10', stage: 2, due: '2027-01-17' };
+  const forgot = review(t, '2027-01-17', 'forgot');
+  assert.deepEqual([forgot.stage, forgot.last, forgot.due], [0, '2027-01-17', '2027-01-18']);
+  const picked = { ...t, stage: 4, due: '2027-05-01' };
+  assert.deepEqual(review(picked, '2027-05-01', 'forgot').due, '2027-05-02');
+});
+
+test('after the fixed steps, good and hard both ask for a date', () => {
+  const t = { id: 'a', name: 'A', last: '2027-01-10', stage: 4, due: '2027-05-01' };
+  assert.equal(review(t, '2027-05-01', 'good').due, null);
+  assert.equal(review(t, '2027-05-01', 'hard').due, null);
+});
+
+test('review rejects an unknown rating', () => {
+  assert.throws(() => review(newTopic('a', 'A', '2027-01-10'), '2027-01-11', 'meh'));
+});
+
+test('setNotes adds, changes and removes notes', () => {
+  const t = newTopic('a', 'A', '2027-01-10');
+  const withNotes = setNotes(t, 'Ch. 4, pp. 80-95');
+  assert.equal(withNotes.notes, 'Ch. 4, pp. 80-95');
+  assert.equal('notes' in setNotes(withNotes, ''), false);
+  assert.equal(problemWith([withNotes]), null);
+  assert.match(problemWith([{ ...t, notes: 5 }]), /notes/);
 });
 
 test('problemWith accepts good data and names bad data', () => {

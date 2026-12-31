@@ -1,5 +1,5 @@
 import { iso, parse, plus, LAST_STAGE } from '../dates.js';
-import { newTopic, review, setDue, restart, rename, sectionOf } from '../schedule.js';
+import { newTopic, review, setDue, restart, rename, setNotes, sectionOf } from '../schedule.js';
 
 const api = window.relearn;
 const $ = (id) => document.getElementById(id);
@@ -13,7 +13,11 @@ let undoStack = [];
 let canSave = false;
 let today = iso();
 let openMenu = null; // id of the topic whose actions are shown
-let editing = null; // { id, field: 'name' | 'due' }
+let editing = null; // { id, field: 'name' | 'due' | 'notes' }
+let reviewing = null; // id of the topic whose review panel is open
+let recallDraft = ''; // what the user wrote from memory; never saved
+let notesShown = false;
+let focusRecall = false; // focus the recall box once, when the panel opens
 let toastTimer = null;
 
 // ---------- Small DOM helper ----------
@@ -69,6 +73,7 @@ function commit(next, message) {
   topics = next;
   openMenu = null;
   editing = null;
+  reviewing = null;
   render();
   save();
   toast(message, true);
@@ -83,6 +88,7 @@ function undo() {
   topics = undoStack.pop();
   openMenu = null;
   editing = null;
+  reviewing = null;
   render();
   save();
   toast('Undone', false);
@@ -143,26 +149,31 @@ function renderTopic(t) {
 
   let primary = null;
   if (section === 'due') {
-    primary = h('button', {
-      type: 'button', class: 'primary', textContent: 'Reviewed',
+    primary = reviewing === t.id ? null : h('button', {
+      type: 'button', class: 'primary', textContent: 'Review',
       onclick: () => {
-        const next = review(t, today);
-        const msg = next.due
-          ? `“${t.name}” is next due ${relative(next.due)}`
-          : `“${t.name}” reviewed. Pick the next date.`;
-        update(t.id, () => next, msg);
+        reviewing = t.id;
+        recallDraft = '';
+        notesShown = false;
+        focusRecall = true;
+        openMenu = null;
+        editing = null;
+        render();
       },
     });
   }
 
   const menuOpen = openMenu === t.id;
   const row = h('div', { class: 'topic-row' },
-    h('div', { class: 'topic-main' }, name, h('div', { class: 'topic-meta' }, meta(t, section))),
+    h('div', { class: 'topic-main' },
+      name,
+      h('div', { class: 'topic-meta' }, meta(t, section)),
+      t.notes && !isEditing('notes') && reviewing !== t.id ? h('div', { class: 'topic-notes' }, t.notes) : null),
     primary,
     h('button', {
       type: 'button', class: 'link', textContent: '⋯',
       title: 'More actions', ariaLabel: `More actions for ${t.name}`, ariaExpanded: String(menuOpen),
-      onclick: () => { openMenu = menuOpen ? null : t.id; editing = null; render(); },
+      onclick: () => { openMenu = menuOpen ? null : t.id; editing = null; reviewing = null; render(); },
     }),
   );
 
@@ -170,6 +181,8 @@ function renderTopic(t) {
     row,
     section === 'pick' && !isEditing('due') ? dateEditor(t, 'Next review on', 'Set date', false) : null,
     isEditing('due') ? dateEditor(t, 'Next review on', 'Save', true) : null,
+    isEditing('notes') ? notesEditor(t) : null,
+    reviewing === t.id && section === 'due' ? reviewPanel(t) : null,
     menuOpen && !editing ? actions(t) : null,
   );
 }
@@ -192,6 +205,7 @@ function actions(t) {
   const edit = (field) => () => { editing = { id: t.id, field }; render(); };
   return h('div', { class: 'topic-actions' },
     h('button', { type: 'button', textContent: 'Rename', onclick: edit('name') }),
+    h('button', { type: 'button', textContent: t.notes ? 'Edit notes' : 'Add notes', onclick: edit('notes') }),
     t.due !== null ? h('button', { type: 'button', textContent: 'Change next date', onclick: edit('due') }) : null,
     h('button', {
       type: 'button', textContent: 'Restart at 1 day',
@@ -201,6 +215,93 @@ function actions(t) {
       type: 'button', class: 'danger', textContent: 'Delete',
       onclick: () => commit(topics.filter((x) => x.id !== t.id), `Deleted “${t.name}”`),
     }),
+  );
+}
+
+const RATING_BUTTONS = [
+  { rating: 'forgot', label: 'Forgot' },
+  { rating: 'hard', label: 'Hard' },
+  { rating: 'good', label: 'Good' },
+];
+
+function reviewPanel(t) {
+  const recall = h('textarea', {
+    rows: 4, value: recallDraft, ariaLabel: 'What you remember',
+    placeholder: 'Write down everything you remember, before you look anything up.',
+    oninput: (e) => { recallDraft = e.target.value; },
+  });
+  if (focusRecall) {
+    focusRecall = false;
+    queueMicrotask(() => recall.focus());
+  }
+
+  let check;
+  if (!t.notes) {
+    check = h('p', { class: 'hint' }, 'Then check it against your material. Add notes from ⋯ to see them here next time.');
+  } else if (notesShown) {
+    check = h('div', { class: 'notes-box' }, h('span', { class: 'label' }, 'Your notes'), h('div', {}, t.notes));
+  } else {
+    check = h('button', {
+      type: 'button', textContent: 'Check my notes',
+      onclick: () => { notesShown = true; render(); },
+    });
+  }
+
+  const outcome = (rating) => {
+    const next = review(t, today, rating);
+    return next.due ? `due ${relative(next.due)}` : 'pick a date';
+  };
+
+  return h('div', { class: 'review' },
+    h('label', { class: 'label', htmlFor: `recall-${t.id}` }, 'What do you remember? (Not saved)'),
+    Object.assign(recall, { id: `recall-${t.id}` }),
+    check,
+    h('div', { class: 'label' }, 'How did it go?'),
+    h('div', { class: 'ratings' },
+      RATING_BUTTONS.map(({ rating, label }) => h('button', {
+        type: 'button', class: rating === 'good' ? 'primary' : '',
+        onclick: () => rate(t, rating),
+      }, h('span', { class: 'rating-name' }, label), h('span', { class: 'rating-next' }, outcome(rating)))),
+      h('button', {
+        type: 'button', class: 'link', textContent: 'Cancel',
+        onclick: () => { reviewing = null; render(); },
+      }),
+    ),
+  );
+}
+
+function rate(t, rating) {
+  const next = review(t, today, rating);
+  const msg = next.due === null
+    ? `“${t.name}” reviewed. Pick the next date.`
+    : rating === 'forgot'
+      ? `“${t.name}” starts over. Due ${relative(next.due)}.`
+      : `“${t.name}” is next due ${relative(next.due)}`;
+  reviewing = null;
+  update(t.id, () => next, msg);
+}
+
+function notesEditor(t) {
+  const area = h('textarea', {
+    rows: 4, value: t.notes || '', ariaLabel: 'Notes', maxLength: 5000,
+    placeholder: 'Where the material is (chapter, pages, file, link) or key points.',
+  });
+  const saveNotes = () => {
+    const value = area.value.trim();
+    if (value === (t.notes || '')) { editing = null; render(); return; }
+    update(t.id, (x) => setNotes(x, value), value ? `Notes saved for “${t.name}”` : `Notes removed from “${t.name}”`);
+  };
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { editing = null; render(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) saveNotes();
+  });
+  queueMicrotask(() => area.focus());
+  return h('div', { class: 'notes-edit' },
+    area,
+    h('div', { class: 'inline' },
+      h('button', { type: 'button', class: 'primary', textContent: 'Save notes', onclick: saveNotes }),
+      h('button', { type: 'button', class: 'link', textContent: 'Cancel', onclick: () => { editing = null; render(); } }),
+    ),
   );
 }
 
@@ -288,12 +389,16 @@ function wireUp() {
   $('show-file').addEventListener('click', () => api.showDataFile());
 
   document.addEventListener('keydown', (e) => {
-    const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox';
+    const typing = (e.target instanceof HTMLInputElement && e.target.type !== 'checkbox')
+      || e.target instanceof HTMLTextAreaElement;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) {
       e.preventDefault();
       undo();
     }
-    if (e.key === 'Escape' && !typing && openMenu) { openMenu = null; render(); }
+    if (e.key === 'Escape' && (openMenu || reviewing)) {
+      const keep = typing && !reviewing;
+      if (!keep) { openMenu = null; reviewing = null; render(); }
+    }
   });
 
   // Re-sort when the day changes while the window is open.
