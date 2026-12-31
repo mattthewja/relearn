@@ -3,6 +3,13 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Add topics from the calendar: select the day you studied, type the topic and
+  press Enter.
+
 ## 0.2.0 - 2026-12-30
 
 ### Added

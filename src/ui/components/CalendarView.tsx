@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { CalendarDayDto, CalendarEntryDto, SettingsDto } from '../../application/dto';
 import type { TopicController } from '../../interface/controllers/topicController';
 import { clockTime, longDate } from '../format';
@@ -8,6 +8,8 @@ interface Props {
   topics: TopicController;
   today: string;
   settings: SettingsDto | null;
+  /** Add a topic studied on a day. Left out when topics can't be changed. */
+  onAdd?: (name: string, studied: string) => Promise<boolean>;
 }
 
 const KIND_LABELS = { studied: 'Studied', good: 'Good', hard: 'Hard', forgot: 'Forgot', due: 'Due' } as const;
@@ -43,9 +45,12 @@ function entryLabel(entry: CalendarEntryDto, day: CalendarDayDto): string {
   return entry.daysLate === 1 ? 'Due, 1 day late' : `Due, ${entry.daysLate} days late`;
 }
 
-export function CalendarView({ topics, today, settings }: Props) {
+export function CalendarView({ topics, today, settings, onAdd }: Props) {
   const [shown, setShown] = useState<Month>(() => monthOf(today));
   const [selected, setSelected] = useState(today);
+  // Kept here so a typed name survives picking another day.
+  const [newName, setNewName] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const firstDay = useRef(firstDayOfWeek()).current;
 
@@ -95,6 +100,14 @@ export function CalendarView({ topics, today, settings }: Props) {
     }
   }
 
+  async function addTopic(e: FormEvent) {
+    e.preventDefault();
+    if (onAdd && await onAdd(newName, selectedDay.date)) {
+      setNewName('');
+      nameRef.current?.focus();
+    }
+  }
+
   const dueAhead = selectedDay.entries.some((e) => e.kind === 'due') && selectedDay.date >= today;
 
   return (
@@ -129,8 +142,18 @@ export function CalendarView({ topics, today, settings }: Props) {
         ))}
       </ul>
 
-      <div className="day-detail" aria-live="polite">
-        <h3>{longDate(selectedDay.date)}{selectedDay.isToday && <span className="muted"> · today</span>}</h3>
+      <div className="day-detail">
+        <h3 aria-live="polite">{longDate(selectedDay.date)}{selectedDay.isToday && <span className="muted"> · today</span>}</h3>
+        {/* Only today and earlier: a study date can't be in the future. */}
+        {onAdd && selectedDay.date <= today && (
+          <form className="day-add" onSubmit={addTopic} autoComplete="off">
+            <input ref={nameRef} type="text" required maxLength={200}
+              aria-label={`Add a topic studied on ${longDate(selectedDay.date)}`}
+              placeholder={selectedDay.isToday ? 'Add a topic you studied today' : 'Add a topic you studied this day'}
+              value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <button type="submit" className="primary">Add</button>
+          </form>
+        )}
         {selectedDay.entries.length === 0 ? (
           <p className="empty">{selectedDay.date < today ? 'Nothing studied on this day.' : 'Nothing due on this day.'}</p>
         ) : (

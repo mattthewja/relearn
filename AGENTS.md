@@ -40,7 +40,8 @@ what was done, from each topic's `history`: Good green, Hard amber, Forgot
 red, Studied (added or restarted) blue. Reviews waiting show as rings on
 their due date, or on today when late. Topics waiting for a picked date are
 not shown. Selecting a day lists its entries, and the reminder time on days
-with something due. History starts when it was added; older data has none.
+with something due. Today and earlier days also have a field to add a topic
+studied that day. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per
