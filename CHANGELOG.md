@@ -3,6 +3,14 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Fixed
+
+- Closing a review, by accident or not, no longer loses what you wrote. The
+  topic shows **Continue review** and the text is back when you open it, until
+  you rate it or quit Relearn.
+
 ## 0.3.0 - 2026-12-31
 
 ### Added
