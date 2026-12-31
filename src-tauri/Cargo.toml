@@ -1,0 +1,31 @@
+[package]
+name = "relearn"
+version = "0.2.0"
+description = "A tiny desktop app that tells you when to return to a study topic."
+authors = ["mattthewja"]
+license = "MIT"
+edition = "2024"
+
+[lib]
+# The _lib suffix keeps the library name apart from the binary on Windows.
+name = "relearn_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

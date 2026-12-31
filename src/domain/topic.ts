@@ -1,0 +1,108 @@
+// The Topic entity and the rules for changing it. Pure functions: each
+// returns a new topic and never changes the one passed in.
+import { DomainError } from './errors';
+import { isLocalDate, type LocalDate } from './localDate';
+import { dueFor, isStage, LAST_STAGE, type Stage } from './schedule';
+
+export type TopicId = string;
+
+export interface Topic {
+  readonly id: TopicId;
+  readonly name: string;
+  /** The day the topic was last studied or reviewed. */
+  readonly last: LocalDate;
+  readonly stage: Stage;
+  /** Next review date; null while the user still has to pick one. */
+  readonly due: LocalDate | null;
+  readonly notes?: string;
+}
+
+/** How a review went. */
+export type Rating = 'forgot' | 'hard' | 'good';
+export const RATINGS: readonly Rating[] = ['forgot', 'hard', 'good'];
+
+/** Which list a topic belongs in. */
+export type Section = 'due' | 'pick' | 'later';
+
+export const MAX_NAME_LENGTH = 200;
+export const MAX_NOTES_LENGTH = 5000;
+
+function cleanName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new DomainError('A topic needs a name.');
+  if (trimmed.length > MAX_NAME_LENGTH) throw new DomainError(`A topic name can be at most ${MAX_NAME_LENGTH} characters.`);
+  return trimmed;
+}
+
+/** A topic studied on `studied`, due one day later. The study date can't be in the future. */
+export function createTopic(id: TopicId, name: string, studied: LocalDate, today: LocalDate): Topic {
+  if (studied > today) throw new DomainError('The study date cannot be in the future.');
+  return { id, name: cleanName(name), last: studied, stage: 0, due: dueFor(0, studied) };
+}
+
+/**
+ * The user reviewed the topic on `today`. Every wait counts from today.
+ * good: next fixed step. hard: the same step again. forgot: back to 1 day.
+ * After the fixed steps, good and hard leave `due` null so the user picks.
+ */
+export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate): Topic {
+  let stage: Stage;
+  if (rating === 'forgot') stage = 0;
+  else if (rating === 'hard') stage = topic.stage;
+  else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
+  return { ...topic, last: today, stage, due: dueFor(stage, today) };
+}
+
+/**
+ * Set the next date by hand. Picking a date (when none is set) must be after
+ * today; changing an existing date may be today, which makes it due now.
+ */
+export function setNextDate(topic: Topic, date: LocalDate, today: LocalDate): Topic {
+  const earliestOk = topic.due === null ? date > today : date >= today;
+  if (!earliestOk) {
+    throw new DomainError(topic.due === null ? 'Pick a date after today.' : 'The next date cannot be in the past.');
+  }
+  return { ...topic, due: date };
+}
+
+/** Start over at the 1-day step, from today. */
+export function restartTopic(topic: Topic, today: LocalDate): Topic {
+  return { ...topic, last: today, stage: 0, due: dueFor(0, today) };
+}
+
+export function renameTopic(topic: Topic, name: string): Topic {
+  return { ...topic, name: cleanName(name) };
+}
+
+/** Set or clear notes. Empty notes are left out of the topic. */
+export function setNotes(topic: Topic, notes: string): Topic {
+  const trimmed = notes.trim();
+  if (trimmed.length > MAX_NOTES_LENGTH) throw new DomainError(`Notes can be at most ${MAX_NOTES_LENGTH} characters.`);
+  const { notes: _old, ...rest } = topic;
+  return trimmed ? { ...rest, notes: trimmed } : rest;
+}
+
+export function sectionOf(topic: Topic, today: LocalDate): Section {
+  if (topic.due === null) return 'pick';
+  return topic.due <= today ? 'due' : 'later';
+}
+
+/** Check data read from storage. Returns the topics, or throws with the first problem found. */
+export function validateTopics(data: unknown): Topic[] {
+  if (!Array.isArray(data)) throw new DomainError('The file does not contain a list of topics.');
+  const ids = new Set<string>();
+  data.forEach((t: unknown, i) => {
+    const where = `Topic ${i + 1}`;
+    if (!t || typeof t !== 'object') throw new DomainError(`${where} is not an object.`);
+    const r = t as Record<string, unknown>;
+    if (typeof r.id !== 'string' || !r.id) throw new DomainError(`${where} has no id.`);
+    if (ids.has(r.id)) throw new DomainError(`${where} repeats the id "${r.id}".`);
+    ids.add(r.id);
+    if (typeof r.name !== 'string') throw new DomainError(`${where} has no name.`);
+    if (!isLocalDate(r.last)) throw new DomainError(`${where} has an invalid "last" date.`);
+    if (!isStage(r.stage)) throw new DomainError(`${where} has an invalid stage.`);
+    if (r.due !== null && !isLocalDate(r.due)) throw new DomainError(`${where} has an invalid "due" date.`);
+    if (r.notes !== undefined && typeof r.notes !== 'string') throw new DomainError(`${where} has invalid notes.`);
+  });
+  return data as Topic[];
+}

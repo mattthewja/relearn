@@ -6,12 +6,13 @@ apply to agents too.
 
 ## What Relearn is
 
-A very small desktop app that tracks when to return to a study topic: spaced
-repetition for whole topics, not flashcards. Free, open source (MIT), no ads,
-no purchases, fully offline. Built with Electron. Windows first, then Linux.
+A small desktop app that tracks when to return to a study topic: spaced
+repetition for whole topics. Free, open source (MIT), no ads, no purchases,
+fully offline. Built with Tauri 2, React, TypeScript and Motion. Windows
+first; Linux comes later, after feature work.
 
-Keep it small. Do not add features beyond those listed below. Out of scope:
-accounts, sync, flashcards, statistics, auto-update.
+Out of scope for now: accounts, sync, statistics, auto-update, and
+scheduling individual flashcards.
 
 ## Behaviour
 
@@ -29,28 +30,77 @@ Scheduling:
 5. One month is the same day next month, or that month's last day if it is
    shorter (Jan 31 → Feb 28 or 29).
 
-Screen: three lists (Due now, Pick the next date, Coming up); add, edit name,
+Screen: three lists (Due now, Pick the next date, Coming up); add, rename,
 notes, change next date, restart at 1 day, delete, undo, search. Review opens
 a panel with a box for writing down what the user remembers (never saved), a
 button to show the topic's notes, and the three ratings.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
-login hidden, with a setting to turn that off; at most one notification per
-day, only when something is due, checked on launch, on wake and periodically.
+sign-in hidden, with a setting to turn that off; at most one notification per
+day, from 9:00, only when something is due; relaunching reopens the window.
+
+## Architecture
+
+Clean architecture. Dependencies point inward only:
+
+```text
+ui ──► interface ──► application ──► domain
+                          ▲
+infrastructure ───────────┘   (implements application ports)
+composition: wires everything; the only module that imports from every layer
+```
+
+| Layer | Folder | Holds | May import |
+| --- | --- | --- | --- |
+| Domain | `src/domain/` | Entities (`Topic`), value objects (`LocalDate`), the schedule, business rules, `DomainError`. Pure functions, no I/O. | Nothing outside domain |
+| Application | `src/application/` | Use cases (`usecases/`, one class per action with `execute()`), ports (interfaces in `ports.ts`), DTOs and mappers (`dto.ts`), `TopicWorkspace` (load, ordered changes, saving, undo). | domain |
+| Interface | `src/interface/` | Controllers that the UI calls (validate raw input, call use cases, return DTOs) and background schedulers. | application, domain |
+| Infrastructure | `src/infrastructure/` | Adapters for ports: `tauri/` (data files, notifications, autostart), `memory/` (tests and browser preview), `system/` (clock, ids). | application, domain |
+| UI | `src/ui/` | React components, hooks, formatting, styles, Motion animations. Works only with controllers and DTOs. | interface, application DTO types |
+| Composition | `src/composition/container.ts` | Builds adapters, use cases and controllers. | everything |
+| Native shell | `src-tauri/` | Rust: window, tray, single instance, plugins, and the `read_data` / `write_data` / `reveal_data` / `app_info` commands. No study logic. | — |
+
+Rules:
+
+- Business rules go in the domain. The UI never computes schedules or
+  sections; it reads them from DTOs (for example `ratingOutcomes`).
+- A new action is a new use case plus a controller method. Use cases change
+  topics only through `TopicWorkspace.mutate`, which runs changes in order,
+  saves them, rolls back on a failed save, and records undo history.
+- Use cases return `ChangeDto` describing what happened; the UI turns it into
+  words (`src/ui/format.ts`).
+- New I/O starts as a port in `application/ports.ts` with a memory adapter
+  for tests, then a Tauri adapter.
+- The UI must not import from `domain/` or `infrastructure/`.
 
 ## Rules that are easy to break
 
 - **Dates are local calendar dates stored as `YYYY-MM-DD`.** Never use
-  `toISOString()` for them: it converts to UTC and can shift the day. Use the
-  helpers in `src/dates.js`.
-- **Data safety.** Topics live in one JSON file under
-  `app.getPath('userData')`. Write to a temporary file and rename it. If the
-  file can't be read, keep it and tell the user; never overwrite it with an
-  empty list. Keep the data file path defined in one place.
-- **Electron security.** Keep `contextIsolation: true` and
-  `nodeIntegration: false`. Expose only the calls the page needs through the
-  preload script.
+  `toISOString()` for them: it converts to UTC and can shift the day. Use
+  `src/domain/localDate.ts`.
+- **Data safety.** Topics live in `topics.json` in the folder set by
+  `data_dir()` in `src-tauri/src/storage.rs` (the one place for file
+  locations): `%APPDATA%\Relearn` on Windows, `~/.config/Relearn` on Linux,
+  the same as version 0.1. Writes go to a temporary file, are flushed, then
+  renamed. If the file can't be read, it is kept and the user is told;
+  `TopicWorkspace` refuses changes and Rust refuses to overwrite a file that
+  isn't valid JSON. Never save an empty list over unreadable data.
+- **Compatibility.** While Relearn is in development, builds need not be
+  backwards compatible (data format, upgrades from 0.1.0). Once the
+  maintainer says development is over, keep data and upgrades backwards
+  compatible.
+- **Installer.** Every Windows installer must offer to uninstall an older
+  version first or install over it (Tauri's reinstall page), and the
+  uninstaller must let the user keep or delete their data. Tauri's "Delete
+  the application data" box only removes the bundle-id folder, so
+  `src-tauri/windows/hooks.nsh` also removes `%APPDATA%\Relearn`. If
+  `data_dir()` changes, change the hook too.
+- **Security.** Keep the CSP in `tauri.conf.json`. Grant only the plugin
+  permissions the window needs in `src-tauri/capabilities/default.json`. The
+  Rust data commands accept only the file names in `DATA_FILES`.
 - **Offline.** No network requests at runtime; fonts and assets are bundled.
+- **Motion.** Keep animations short. `MotionConfig reducedMotion="user"` in
+  `App.tsx` respects the system's reduced-motion setting.
 
 ## Data model
 
@@ -61,41 +111,33 @@ day, only when something is due, checked on launch, on wake and periodically.
 `stage` is the number of fixed steps finished (0–4). `due` is `null` while the
 user still has to pick a date. `notes` is optional and left out when empty.
 
-## Layout
-
-- `src/dates.js`: local date helpers (`iso`, `parse`, `plus`, `dueFor`).
-- `src/schedule.js`: what each action does to a topic; data validation.
-- `src/main/`: Electron main process. `paths.js` is the one place that sets
-  file locations; `store.js` reads and writes; `autostart.js` handles start at
-  login; `main.js` has the window, tray, reminder and IPC.
-- `src/preload.cjs`: the only API the page can call (`window.relearn`).
-- `src/renderer/`: the screen (plain HTML, CSS and ES modules, no framework).
-- `scripts/make-icons.js`: draws the icons in `src/assets/` and `build/`.
-
 ## Commands
 
 ```sh
-npm install        # install dependencies
-npm start          # run in development (data in a separate "Relearn-dev" folder)
-npm test           # run unit tests (node:test)
-npm run dist:win   # build the Windows installer into dist/
-npm run icons      # regenerate icons
+npm install        # install dependencies (Rust is also needed for the app)
+npm run app        # run the app in development (data in "Relearn-dev")
+npm run dev        # run only the screen in a browser, with in-memory data
+npm test           # unit tests (Vitest)
+npm run typecheck  # TypeScript
+cargo test --manifest-path src-tauri/Cargo.toml   # Rust tests
+npm run dist       # build the Windows installer (src-tauri/target/release/bundle/nsis)
+npm run icons      # redraw the icon and regenerate every size
 ```
 
-Set `RELEARN_USER_DATA` to a folder to run development builds against
-scratch data.
+Set `RELEARN_DATA_DIR` to a folder to run development builds against scratch
+data.
 
 ## Platform notes
 
-- Windows notifications need `app.setAppUserModelId` and behave differently in
-  development than when installed: test them in the installed build.
-- Test start-at-login only in the packaged app.
-- Linux start-at-login needs a `.desktop` file in `~/.config/autostart`.
-- Some Linux desktops hide tray icons; a single-instance lock makes relaunching
-  reopen the existing window.
+- Notifications, start at sign-in and the app ID behave fully only in the
+  installed build: test them there.
+- Start at sign-in uses `tauri-plugin-autostart` with the `--hidden` flag;
+  only installed builds register it.
+- Some Linux desktops hide tray icons; the single-instance plugin makes
+  relaunching reopen the window.
 
 ## Working here
 
-- Ask the maintainer before creating or pushing to the GitHub repo.
-- Add a test for any change to date logic.
+- Ask the maintainer before creating repos, pushing to `main`, or publishing releases.
+- Add tests for any change to the domain or a use case.
 - Record notable changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).

@@ -1,0 +1,67 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { TopicDto } from '../../application/dto';
+import { daysFrom, relativeDays } from '../format';
+
+const RATINGS = [
+  { rating: 'forgot', label: 'Forgot' },
+  { rating: 'hard', label: 'Hard' },
+  { rating: 'good', label: 'Good' },
+] as const;
+
+interface Props {
+  topic: TopicDto;
+  today: string;
+  onRate: (rating: 'forgot' | 'hard' | 'good') => void;
+  onCancel: () => void;
+}
+
+export function ReviewPanel({ topic, today, onRate, onCancel }: Props) {
+  // What the user writes from memory stays on screen only; it is never saved.
+  const [recall, setRecall] = useState('');
+  const [notesShown, setNotesShown] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
+
+  useEffect(() => { ref.current?.focus(); }, []);
+
+  const outcome = (rating: 'forgot' | 'hard' | 'good') => {
+    const due = topic.ratingOutcomes?.[rating] ?? null;
+    return due === null ? 'pick a date' : `due ${relativeDays(daysFrom(today, due))}`;
+  };
+
+  return (
+    <div className="panel review">
+      <label className="label" htmlFor={id}>What do you remember? (Not saved)</label>
+      <textarea id={id} ref={ref} rows={4} value={recall} onChange={(e) => setRecall(e.target.value)}
+        placeholder="Write down everything you remember, before you look anything up." />
+
+      {!topic.notes && (
+        <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
+      )}
+      {topic.notes && !notesShown && (
+        <button type="button" className="self-start" onClick={() => setNotesShown(true)}>Check my notes</button>
+      )}
+      <AnimatePresence>
+        {topic.notes && notesShown && (
+          <motion.div className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="label">Your notes</span>
+            <div>{topic.notes}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="label">How did it go?</div>
+      <div className="ratings">
+        {RATINGS.map(({ rating, label }) => (
+          <motion.button key={rating} type="button" className={rating === 'good' ? 'primary' : ''}
+            whileTap={{ scale: 0.96 }} onClick={() => onRate(rating)}>
+            <span className="rating-name">{label}</span>
+            <span className="rating-next">{outcome(rating)}</span>
+          </motion.button>
+        ))}
+        <button type="button" className="link" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}

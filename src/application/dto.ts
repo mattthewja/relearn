@@ -1,0 +1,70 @@
+// Plain data the application hands to the interface layer. No domain
+// objects or functions cross this boundary.
+import { daysBetween, type LocalDate } from '../domain/localDate';
+import { LAST_STAGE } from '../domain/schedule';
+import { RATINGS, reviewTopic, sectionOf, type Rating, type Section, type Topic } from '../domain/topic';
+
+export interface TopicDto {
+  readonly id: string;
+  readonly name: string;
+  readonly notes: string | null;
+  /** Fixed steps finished, 0 to 4. */
+  readonly stage: number;
+  /** True while the topic is on the fixed 1 day / 3 days / 1 week / 1 month steps. */
+  readonly onFixedSteps: boolean;
+  readonly lastReviewed: string;
+  readonly due: string | null;
+  /** Days from today to the due date: 0 today, negative when late, null if no date. */
+  readonly daysUntilDue: number | null;
+  readonly section: Section;
+  /** For due topics: the next due date each rating would give (null = pick a date). */
+  readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
+}
+
+export interface TopicListDto {
+  readonly today: string;
+  readonly total: number;
+  readonly due: readonly TopicDto[];
+  readonly pick: readonly TopicDto[];
+  readonly later: readonly TopicDto[];
+  readonly canUndo: boolean;
+}
+
+/** What a change did, so the interface can describe it. */
+export type ChangeDto =
+  | { readonly kind: 'added'; readonly name: string; readonly due: string }
+  | { readonly kind: 'reviewed'; readonly name: string; readonly rating: Rating; readonly due: string | null }
+  | { readonly kind: 'date-set'; readonly name: string; readonly due: string }
+  | { readonly kind: 'restarted'; readonly name: string; readonly due: string }
+  | { readonly kind: 'renamed'; readonly name: string }
+  | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
+  | { readonly kind: 'deleted'; readonly name: string }
+  | { readonly kind: 'undone' };
+
+export type LoadResultDto =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly location: string; readonly reason: string };
+
+export interface SettingsDto {
+  readonly openAtLogin: boolean;
+  readonly canChangeOpenAtLogin: boolean;
+  readonly reminderHour: number;
+}
+
+export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
+  const section = sectionOf(topic, today);
+  return {
+    id: topic.id,
+    name: topic.name,
+    notes: topic.notes ?? null,
+    stage: topic.stage,
+    onFixedSteps: topic.stage < LAST_STAGE,
+    lastReviewed: topic.last,
+    due: topic.due,
+    daysUntilDue: topic.due === null ? null : daysBetween(today, topic.due),
+    section,
+    ratingOutcomes: section === 'due'
+      ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, today).due])) as Record<Rating, string | null>
+      : null,
+  };
+}

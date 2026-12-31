@@ -1,0 +1,69 @@
+// Turning DTO data into words for the screen.
+import type { ChangeDto, TopicDto } from '../application/dto';
+
+const REVIEW_NAMES = ['1-day review', '3-day review', '1-week review', '1-month review'];
+
+/** "YYYY-MM-DD" as a local Date, for display only. */
+function toDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
+
+export function longDate(iso: string): string {
+  return toDate(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+export function shortDate(iso: string, today: string): string {
+  const date = toDate(iso);
+  const sameYear = date.getFullYear() === toDate(today).getFullYear();
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+/** Days from today as words: "today", "tomorrow", "in 3 days", "2 days ago". */
+export function relativeDays(days: number): string {
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+export function daysFrom(today: string, iso: string): number {
+  return Math.round((toDate(iso).getTime() - toDate(today).getTime()) / 86_400_000);
+}
+
+export function reviewName(topic: TopicDto): string {
+  return topic.onFixedSteps ? REVIEW_NAMES[topic.stage] ?? '' : 'date you picked';
+}
+
+export function reminderTime(hour: number): string {
+  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** The toast message for a change. */
+export function describeChange(change: ChangeDto, today: string): string {
+  const when = (due: string) => relativeDays(daysFrom(today, due));
+  switch (change.kind) {
+    case 'added': return `Added “${change.name}”. Due ${when(change.due)}.`;
+    case 'reviewed':
+      if (change.due === null) return `“${change.name}” reviewed. Pick the next date.`;
+      if (change.rating === 'forgot') return `“${change.name}” starts over. Due ${when(change.due)}.`;
+      return `“${change.name}” is next due ${when(change.due)}.`;
+    case 'date-set': return `“${change.name}” is next due ${shortDate(change.due, today)}.`;
+    case 'restarted': return `“${change.name}” restarted. Due ${when(change.due)}.`;
+    case 'renamed': return `Renamed to “${change.name}”.`;
+    case 'notes-saved': return `Notes saved for “${change.name}”.`;
+    case 'notes-removed': return `Notes removed from “${change.name}”.`;
+    case 'deleted': return `Deleted “${change.name}”.`;
+    case 'undone': return 'Undone.';
+  }
+}
+
+/** The day after `iso`, as "YYYY-MM-DD" (for date input limits only). */
+export function nextDay(iso: string): string {
+  const d = toDate(iso);
+  d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { ReadOnlyError, TopicsUnreadableError } from '../../src/application/errors';
+import type { Clock, IdGenerator, TopicRepository } from '../../src/application/ports';
+import { TopicWorkspace } from '../../src/application/topicWorkspace';
+import { AddTopic } from '../../src/application/usecases/addTopic';
+import { CheckDailyReminder } from '../../src/application/usecases/checkDailyReminder';
+import { DeleteTopic } from '../../src/application/usecases/deleteTopic';
+import { ListTopics } from '../../src/application/usecases/listTopics';
+import { LoadTopics } from '../../src/application/usecases/loadTopics';
+import { RenameTopic } from '../../src/application/usecases/renameTopic';
+import { ReviewTopic } from '../../src/application/usecases/reviewTopic';
+import { SetNextDate } from '../../src/application/usecases/setNextDate';
+import { ApplyStartupSettings, GetSettings, SetOpenAtLogin } from '../../src/application/usecases/settingsUseCases';
+import { SetTopicNotes } from '../../src/application/usecases/setTopicNotes';
+import { UndoLastChange } from '../../src/application/usecases/undoLastChange';
+import { localDateOf, parseLocalDate as d, type LocalDate } from '../../src/domain/localDate';
+import type { Topic } from '../../src/domain/topic';
+import {
+  MemoryAutostart, MemoryNotifier, MemorySettingsRepository, MemoryTopicRepository,
+} from '../../src/infrastructure/memory/memoryAdapters';
+
+class FixedClock implements Clock {
+  constructor(public moment: Date) {}
+  now() { return this.moment; }
+  today(): LocalDate { return localDateOf(this.moment); }
+}
+
+class CountingIds implements IdGenerator {
+  private n = 0;
+  next() { return `id${++this.n}`; }
+}
+
+const seed: Topic[] = [
+  { id: 'a', name: 'Photosynthesis', last: d('2027-01-17'), stage: 1, due: d('2027-01-20') },
+  { id: 'b', name: 'Mitosis', last: d('2027-01-01'), stage: 4, due: null },
+  { id: 'c', name: 'Enzymes', last: d('2027-01-19'), stage: 0, due: d('2027-01-22') },
+];
+
+let repo: MemoryTopicRepository;
+let workspace: TopicWorkspace;
+let clock: FixedClock;
+
+beforeEach(async () => {
+  repo = new MemoryTopicRepository(seed);
+  workspace = new TopicWorkspace(repo);
+  clock = new FixedClock(new Date(2027, 0, 20, 10, 0));
+  await new LoadTopics(workspace).execute();
+});
+
+describe('ListTopics', () => {
+  test('sorts topics into the three lists, with rating outcomes for due ones', () => {
+    const list = new ListTopics(workspace, clock).execute();
+    expect(list.today).toBe('2027-01-20');
+    expect(list.due.map((t) => t.id)).toEqual(['a']);
+    expect(list.pick.map((t) => t.id)).toEqual(['b']);
+    expect(list.later.map((t) => t.id)).toEqual(['c']);
+    expect(list.due[0]?.ratingOutcomes).toEqual({ forgot: '2027-01-21', hard: '2027-01-23', good: '2027-01-27' });
+    expect(list.later[0]?.daysUntilDue).toBe(2);
+    expect(list.later[0]?.ratingOutcomes).toBeNull();
+  });
+
+  test('filters by name, ignoring case', () => {
+    const list = new ListTopics(workspace, clock).execute({ query: 'MIT' });
+    expect([...list.due, ...list.pick, ...list.later].map((t) => t.name)).toEqual(['Mitosis']);
+    expect(list.total).toBe(3);
+  });
+});
+
+describe('changing topics', () => {
+  test('add, review, set date, rename, notes and delete are saved', async () => {
+    const add = await new AddTopic(workspace, clock, new CountingIds()).execute({ name: ' Krebs ', studied: d('2027-01-19') });
+    expect(add).toEqual({ kind: 'added', name: 'Krebs', due: '2027-01-20' });
+
+    expect(await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard' }))
+      .toEqual({ kind: 'reviewed', name: 'Photosynthesis', rating: 'hard', due: '2027-01-23' });
+
+    expect(await new SetNextDate(workspace, clock).execute({ id: 'b', date: d('2027-03-01') }))
+      .toEqual({ kind: 'date-set', name: 'Mitosis', due: '2027-03-01' });
+
+    await new RenameTopic(workspace).execute({ id: 'c', name: 'Enzyme kinetics' });
+    expect(await new SetTopicNotes(workspace).execute({ id: 'c', notes: 'Ch. 6' }))
+      .toEqual({ kind: 'notes-saved', name: 'Enzyme kinetics' });
+    await new DeleteTopic(workspace).execute({ id: 'id1' });
+
+    expect(repo.saves).toBe(6);
+    expect(repo.saved.find((t) => t.id === 'c')).toMatchObject({ name: 'Enzyme kinetics', notes: 'Ch. 6' });
+    expect(repo.saved.find((t) => t.id === 'b')?.due).toBe('2027-03-01');
+    expect(repo.saved.some((t) => t.id === 'id1')).toBe(false);
+  });
+
+  test('undo restores the previous list and saves it', async () => {
+    await new DeleteTopic(workspace).execute({ id: 'a' });
+    expect(repo.saved).toHaveLength(2);
+    expect(await new UndoLastChange(workspace).execute()).toEqual({ kind: 'undone' });
+    expect(repo.saved).toHaveLength(3);
+    expect(await new UndoLastChange(workspace).execute()).toBeNull();
+  });
+
+  test('a rule broken in the domain changes nothing', async () => {
+    await expect(new RenameTopic(workspace).execute({ id: 'a', name: '  ' })).rejects.toThrow('needs a name');
+    expect(repo.saves).toBe(0);
+    expect(workspace.canUndo).toBe(false);
+  });
+
+  test('changes run one at a time, so none is lost', async () => {
+    const ids = new CountingIds();
+    const add = new AddTopic(workspace, clock, ids);
+    await Promise.all([
+      add.execute({ name: 'One', studied: d('2027-01-20') }),
+      add.execute({ name: 'Two', studied: d('2027-01-20') }),
+      new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' }),
+    ]);
+    expect(repo.saved.map((t) => t.name)).toEqual(['Photosynthesis', 'Mitosis', 'Enzymes', 'One', 'Two']);
+    expect(repo.saved[0]?.stage).toBe(2);
+  });
+
+  test('if saving fails, the change is rolled back', async () => {
+    const failing: TopicRepository = { load: async () => [...seed], save: async () => { throw new Error('disk full'); } };
+    const ws = new TopicWorkspace(failing);
+    await ws.load();
+    await expect(new DeleteTopic(ws).execute({ id: 'a' })).rejects.toThrow('disk full');
+    expect(ws.all).toHaveLength(3);
+    expect(ws.canUndo).toBe(false);
+  });
+});
+
+describe('unreadable data', () => {
+  test('is reported, and every change is refused', async () => {
+    const broken = new MemoryTopicRepository([], new TopicsUnreadableError('C:/x/topics.json', 'Unexpected end'));
+    const ws = new TopicWorkspace(broken);
+    expect(await new LoadTopics(ws).execute()).toEqual({ ok: false, location: 'C:/x/topics.json', reason: 'Unexpected end' });
+    await expect(new AddTopic(ws, clock, new CountingIds()).execute({ name: 'A', studied: d('2027-01-20') }))
+      .rejects.toBeInstanceOf(ReadOnlyError);
+    await expect(new UndoLastChange(ws).execute()).rejects.toBeInstanceOf(ReadOnlyError);
+    expect(broken.saves).toBe(0);
+  });
+});
+
+describe('CheckDailyReminder', () => {
+  test('notifies once a day from 9:00 when something is due', async () => {
+    const settings = new MemorySettingsRepository();
+    const notifier = new MemoryNotifier();
+    const check = new CheckDailyReminder(workspace, settings, notifier, clock);
+
+    clock.moment = new Date(2027, 0, 20, 8, 59);
+    expect(await check.execute()).toBe(false);
+
+    clock.moment = new Date(2027, 0, 20, 9, 0);
+    expect(await check.execute()).toBe(true);
+    expect(notifier.sent).toEqual([{ title: 'Relearn', body: '1 topic is due for review.' }]);
+    expect((await settings.load()).lastNotified).toBe('2027-01-20');
+
+    clock.moment = new Date(2027, 0, 20, 18, 0);
+    expect(await check.execute()).toBe(false);
+    expect(notifier.sent).toHaveLength(1);
+  });
+
+  test('stays quiet when nothing is due', async () => {
+    const notifier = new MemoryNotifier();
+    clock.moment = new Date(2027, 0, 18, 12, 0);
+    expect(await new CheckDailyReminder(workspace, new MemorySettingsRepository(), notifier, clock).execute()).toBe(false);
+    expect(notifier.sent).toHaveLength(0);
+  });
+});
+
+describe('settings', () => {
+  test('open at sign-in is applied only where available', async () => {
+    const settings = new MemorySettingsRepository();
+    const unavailable = new MemoryAutostart(false);
+    expect(await new GetSettings(settings, unavailable).execute()).toEqual({ openAtLogin: true, canChangeOpenAtLogin: false, reminderHour: 9 });
+    await new SetOpenAtLogin(settings, unavailable).execute({ enabled: false });
+    expect(unavailable.enabled).toBeNull();
+    expect((await settings.load()).openAtLogin).toBe(false);
+
+    const available = new MemoryAutostart(true);
+    await new ApplyStartupSettings(settings, available).execute();
+    expect(available.enabled).toBe(false);
+  });
+});

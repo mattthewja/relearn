@@ -25,6 +25,7 @@ desktop.ini
 
 # Local Claude Code settings
 .claude/settings.local.json
+.claude/launch.json
 
 # Planning files kept out of the repo unless the maintainer adds them
 relearn-prototype.html

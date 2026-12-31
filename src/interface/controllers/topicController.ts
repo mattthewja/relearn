@@ -1,0 +1,96 @@
+// The entry point the UI uses for topics. Turns raw input from the screen
+// into use case input, and returns plain DTOs.
+import type { ChangeDto, LoadResultDto, TopicListDto } from '../../application/dto';
+import type { DataLocation } from '../../application/ports';
+import type { AddTopic } from '../../application/usecases/addTopic';
+import type { DeleteTopic } from '../../application/usecases/deleteTopic';
+import type { ListTopics } from '../../application/usecases/listTopics';
+import type { LoadTopics } from '../../application/usecases/loadTopics';
+import type { RenameTopic } from '../../application/usecases/renameTopic';
+import type { RestartTopic } from '../../application/usecases/restartTopic';
+import type { ReviewTopic } from '../../application/usecases/reviewTopic';
+import type { SetNextDate } from '../../application/usecases/setNextDate';
+import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
+import type { UndoLastChange } from '../../application/usecases/undoLastChange';
+import { DomainError } from '../../domain/errors';
+import { isLocalDate } from '../../domain/localDate';
+import { RATINGS, type Rating } from '../../domain/topic';
+import { UserFacingError } from './userFacingError';
+
+export interface TopicUseCases {
+  readonly load: LoadTopics;
+  readonly list: ListTopics;
+  readonly add: AddTopic;
+  readonly review: ReviewTopic;
+  readonly setNextDate: SetNextDate;
+  readonly restart: RestartTopic;
+  readonly rename: RenameTopic;
+  readonly setNotes: SetTopicNotes;
+  readonly remove: DeleteTopic;
+  readonly undo: UndoLastChange;
+}
+
+function dateFrom(text: string, what: string) {
+  if (!isLocalDate(text)) throw new UserFacingError(`Choose a valid ${what}.`);
+  return text;
+}
+
+/** Domain messages are written for people; anything else is wrapped. */
+async function run<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (err) {
+    if (err instanceof UserFacingError || err instanceof DomainError) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new UserFacingError(`Couldn't save the change: ${reason}`);
+  }
+}
+
+export class TopicController {
+  constructor(private readonly useCases: TopicUseCases, private readonly location: DataLocation) {}
+
+  load(): Promise<LoadResultDto> {
+    return this.useCases.load.execute();
+  }
+
+  list(query = ''): TopicListDto {
+    return this.useCases.list.execute({ query });
+  }
+
+  add(name: string, studied: string): Promise<ChangeDto> {
+    return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date') }));
+  }
+
+  review(id: string, rating: string): Promise<ChangeDto> {
+    if (!RATINGS.includes(rating as Rating)) throw new UserFacingError(`Unknown rating: ${rating}`);
+    return run(() => this.useCases.review.execute({ id, rating: rating as Rating }));
+  }
+
+  setNextDate(id: string, date: string): Promise<ChangeDto> {
+    return run(() => this.useCases.setNextDate.execute({ id, date: dateFrom(date, 'date') }));
+  }
+
+  restart(id: string): Promise<ChangeDto> {
+    return run(() => this.useCases.restart.execute({ id }));
+  }
+
+  rename(id: string, name: string): Promise<ChangeDto> {
+    return run(() => this.useCases.rename.execute({ id, name }));
+  }
+
+  setNotes(id: string, notes: string): Promise<ChangeDto> {
+    return run(() => this.useCases.setNotes.execute({ id, notes }));
+  }
+
+  remove(id: string): Promise<ChangeDto> {
+    return run(() => this.useCases.remove.execute({ id }));
+  }
+
+  undo(): Promise<ChangeDto | null> {
+    return run(() => this.useCases.undo.execute());
+  }
+
+  revealDataFile(): Promise<void> {
+    return this.location.revealTopicsFile();
+  }
+}
