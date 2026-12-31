@@ -6,15 +6,19 @@ clarity improvements are always welcome.
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org/) and Git.
+You need [Node.js](https://nodejs.org/), Git, and
+[Rust with the Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
 npm install
-npm test
+npm test           # TypeScript unit tests
+npm run typecheck
+npm run app        # run the app
 ```
 
-Changes to the date logic in `src/dates.js` need tests in `test/`.
-Agents should also read [AGENTS.md](AGENTS.md).
+The code follows clean architecture; [AGENTS.md](AGENTS.md) describes the
+layers and where each kind of change belongs. Changes to the domain or to a
+use case need tests in `tests/`.
 
 ## Commits and PR titles
 

@@ -34,8 +34,18 @@ a day, from 9:00, when something is due.
 
 ### Windows
 
-Download `Relearn-Setup-<version>.exe` from the
-[Releases](../../releases) page and run it.
+Download the installer from the [Releases](../../releases) page and run it:
+`Relearn_<version>_x64-setup.exe` (version 0.1.0 used
+`Relearn-Setup-0.1.0.exe`).
+
+**Updating:** if an older version is installed, the installer asks whether
+to uninstall it first or install over it. Version 0.1.0 was built
+differently and isn't detected: uninstall it yourself in **Settings → Apps**
+first.
+
+**Uninstalling:** the uninstaller has a **Delete the application data**
+checkbox. Leave it unticked to keep your topics (in `%APPDATA%\Relearn`) for
+a later install; tick it to delete them.
 
 The installer is not code-signed, so Windows SmartScreen may warn that it
 "protected your PC". Click **More info**, then **Run anyway**. Relearn
@@ -60,17 +70,24 @@ ever can't read the file, it leaves it untouched and tells you where it is.
 
 ## Build from source
 
-You need [Node.js](https://nodejs.org/) and Git.
+Relearn is built with [Tauri](https://tauri.app/), React, TypeScript and
+Motion. You need [Node.js](https://nodejs.org/), Git, and
+[Rust with the Tauri prerequisites](https://tauri.app/start/prerequisites/)
+(on Windows: the Microsoft C++ Build Tools and WebView2, which Windows 11
+already has).
 
 ```sh
 npm install
-npm start          # run in development (uses a separate Relearn-dev data folder)
+npm run app        # run in development (uses a separate Relearn-dev data folder)
 npm test           # run the tests
-npm run dist:win   # build the Windows installer into dist/
+npm run dist       # build the Windows installer
 ```
 
-Start at sign-in and Windows notifications behave fully only in the installed
-build.
+The installer is written to `src-tauri/target/release/bundle/nsis/`. Start at
+sign-in and notifications behave fully only in the installed build.
+
+The code follows clean architecture (domain, use cases, adapters); see
+[AGENTS.md](AGENTS.md) for the layout and rules.
 
 ## Contributing
 
