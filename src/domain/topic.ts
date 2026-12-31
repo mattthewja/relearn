@@ -15,11 +15,26 @@ export interface Topic {
   /** Next review date; null while the user still has to pick one. */
   readonly due: LocalDate | null;
   readonly notes?: string;
+  /** What was done on which day, oldest first. Left out when empty (data from before it was kept). */
+  readonly history?: readonly HistoryEntry[];
 }
 
 /** How a review went. */
 export type Rating = 'forgot' | 'hard' | 'good';
 export const RATINGS: readonly Rating[] = ['forgot', 'hard', 'good'];
+
+/** "studied": added or restarted; otherwise a review and its rating. */
+export type HistoryResult = 'studied' | Rating;
+const HISTORY_RESULTS: readonly string[] = ['studied', ...RATINGS];
+
+export interface HistoryEntry {
+  readonly date: LocalDate;
+  readonly result: HistoryResult;
+}
+
+function withHistory(topic: Topic, entry: HistoryEntry): Topic {
+  return { ...topic, history: [...(topic.history ?? []), entry] };
+}
 
 /** Which list a topic belongs in. */
 export type Section = 'due' | 'pick' | 'later';
@@ -37,7 +52,10 @@ function cleanName(name: string): string {
 /** A topic studied on `studied`, due one day later. The study date can't be in the future. */
 export function createTopic(id: TopicId, name: string, studied: LocalDate, today: LocalDate): Topic {
   if (studied > today) throw new DomainError('The study date cannot be in the future.');
-  return { id, name: cleanName(name), last: studied, stage: 0, due: dueFor(0, studied) };
+  return {
+    id, name: cleanName(name), last: studied, stage: 0, due: dueFor(0, studied),
+    history: [{ date: studied, result: 'studied' }],
+  };
 }
 
 /**
@@ -50,7 +68,7 @@ export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate): Top
   if (rating === 'forgot') stage = 0;
   else if (rating === 'hard') stage = topic.stage;
   else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
-  return { ...topic, last: today, stage, due: dueFor(stage, today) };
+  return withHistory({ ...topic, last: today, stage, due: dueFor(stage, today) }, { date: today, result: rating });
 }
 
 /**
@@ -67,7 +85,7 @@ export function setNextDate(topic: Topic, date: LocalDate, today: LocalDate): To
 
 /** Start over at the 1-day step, from today. */
 export function restartTopic(topic: Topic, today: LocalDate): Topic {
-  return { ...topic, last: today, stage: 0, due: dueFor(0, today) };
+  return withHistory({ ...topic, last: today, stage: 0, due: dueFor(0, today) }, { date: today, result: 'studied' });
 }
 
 export function renameTopic(topic: Topic, name: string): Topic {
@@ -103,6 +121,15 @@ export function validateTopics(data: unknown): Topic[] {
     if (!isStage(r.stage)) throw new DomainError(`${where} has an invalid stage.`);
     if (r.due !== null && !isLocalDate(r.due)) throw new DomainError(`${where} has an invalid "due" date.`);
     if (r.notes !== undefined && typeof r.notes !== 'string') throw new DomainError(`${where} has invalid notes.`);
+    if (r.history !== undefined && !(Array.isArray(r.history) && r.history.every(isHistoryEntry))) {
+      throw new DomainError(`${where} has an invalid history.`);
+    }
   });
   return data as Topic[];
+}
+
+function isHistoryEntry(value: unknown): value is HistoryEntry {
+  if (!value || typeof value !== 'object') return false;
+  const e = value as Record<string, unknown>;
+  return isLocalDate(e.date) && typeof e.result === 'string' && HISTORY_RESULTS.includes(e.result);
 }

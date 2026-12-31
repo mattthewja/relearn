@@ -60,3 +60,18 @@ export function addToDate(date: LocalDate, { days = 0, months = 0 }: DateStep): 
 export function daysBetween(from: LocalDate, to: LocalDate): number {
   return Math.round((toDate(to)!.getTime() - toDate(from)!.getTime()) / 86_400_000);
 }
+
+/** Day of the week: 0 is Sunday, 6 is Saturday. */
+export function weekdayOf(date: LocalDate): number {
+  return toDate(date)!.getDay();
+}
+
+/** Number of days in a month (1 = January). */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/** The date for a year, month (1 = January) and day. Throws if it is not a real date. */
+export function dateFrom(year: number, month: number, day: number): LocalDate {
+  return parseLocalDate(`${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`);
+}

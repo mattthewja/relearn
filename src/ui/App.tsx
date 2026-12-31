@@ -2,6 +2,7 @@ import { LayoutGroup, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { Container } from '../composition/container';
 import { AddTopicForm } from './components/AddTopicForm';
+import { CalendarView } from './components/CalendarView';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
 import { PreferencesDialog } from './components/PreferencesDialog';
 import { ToastBar } from './components/ToastBar';
@@ -17,6 +18,7 @@ export function App({ container }: { container: Container }) {
   const app = useRelearn(container);
   const { status, list, settings, toast, query, setQuery, panel, setPanel, undo, change, topics } = app;
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [view, setView] = useState<'lists' | 'calendar'>('lists');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -46,35 +48,49 @@ export function App({ container }: { container: Container }) {
             <h1>Relearn</h1>
             <p className="muted">{longDate(list.today)}</p>
           </div>
-          <button type="button" className="link" aria-haspopup="dialog"
-            onClick={() => setPreferencesOpen(true)}>Preferences</button>
+          <div className="header-actions">
+            <div className="view-switch" role="group" aria-label="View">
+              <button type="button" aria-pressed={view === 'lists'} onClick={() => setView('lists')}>Lists</button>
+              <button type="button" aria-pressed={view === 'calendar'} onClick={() => { setPanel(null); setView('calendar'); }}>
+                Calendar
+              </button>
+            </div>
+            <button type="button" className="link" aria-haspopup="dialog"
+              onClick={() => setPreferencesOpen(true)}>Preferences</button>
+          </div>
         </header>
 
         {status.kind === 'unreadable' && (
           <LoadErrorBanner location={status.location} reason={status.reason} onShowFile={() => void app.revealDataFile()} />
         )}
 
-        {ready && <AddTopicForm today={list.today} onAdd={(name, studied) => change(() => topics.add(name, studied))} />}
+        {view === 'calendar' ? (
+          <CalendarView topics={topics} today={list.today} settings={settings} />
+        ) : (
+          <>
+            {ready && <AddTopicForm today={list.today} onAdd={(name, studied) => change(() => topics.add(name, studied))} />}
 
-        {list.total > 0 && (
-          <input className="search" type="search" placeholder="Search topics" aria-label="Search topics"
-            value={query} onChange={(e) => setQuery(e.target.value)} />
+            {list.total > 0 && (
+              <input className="search" type="search" placeholder="Search topics" aria-label="Search topics"
+                value={query} onChange={(e) => setQuery(e.target.value)} />
+            )}
+
+            {ready && list.total === 0 && (
+              <p className="empty intro">
+                Add something you studied. Relearn tells you when to come back to it: after 1 day, 3 days, 1 week
+                and 1 month, then on dates you pick.
+              </p>
+            )}
+            {searching && shown === 0 && <p className="empty">No topics match your search.</p>}
+
+            <LayoutGroup>
+              <TopicSection title="Due now" topics={list.due} today={list.today} app={app}
+                {...(list.total > 0 && !searching ? { emptyText: 'Nothing due. Nice work.' } : {})} />
+              <TopicSection title="Pick the next date" topics={list.pick} today={list.today} app={app} />
+              <TopicSection title="Coming up" topics={list.later} today={list.today} app={app} />
+            </LayoutGroup>
+          </>
         )}
-
-        {ready && list.total === 0 && (
-          <p className="empty intro">
-            Add something you studied. Relearn tells you when to come back to it: after 1 day, 3 days, 1 week
-            and 1 month, then on dates you pick.
-          </p>
-        )}
-        {searching && shown === 0 && <p className="empty">No topics match your search.</p>}
-
-        <LayoutGroup>
-          <TopicSection title="Due now" topics={list.due} today={list.today} app={app}
-            {...(list.total > 0 && !searching ? { emptyText: 'Nothing due. Nice work.' } : {})} />
-          <TopicSection title="Pick the next date" topics={list.pick} today={list.today} app={app} />
-          <TopicSection title="Coming up" topics={list.later} today={list.today} app={app} />
-        </LayoutGroup>
 
         {settings && (
           <footer>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addToDate, daysBetween, isLocalDate, localDateOf, parseLocalDate, type LocalDate } from '../../src/domain/localDate';
+import { addToDate, dateFrom, daysBetween, daysInMonth, isLocalDate, weekdayOf, localDateOf, parseLocalDate, type LocalDate } from '../../src/domain/localDate';
 
 const d = (s: string) => parseLocalDate(s);
 
@@ -51,4 +51,13 @@ test('daysBetween counts whole days either way', () => {
   expect(daysBetween(a, d('2027-03-17'))).toBe(7);
   expect(daysBetween(a, d('2027-03-08'))).toBe(-2);
   expect(daysBetween(a, a)).toBe(0);
+});
+
+test('month helpers', () => {
+  expect(daysInMonth(2027, 2)).toBe(28);
+  expect(daysInMonth(2028, 2)).toBe(29);
+  expect(daysInMonth(2027, 12)).toBe(31);
+  expect(dateFrom(2027, 1, 5)).toBe('2027-01-05');
+  expect(() => dateFrom(2027, 2, 30)).toThrow();
+  expect(weekdayOf(d('2027-01-01'))).toBe(5); // a Friday
 });

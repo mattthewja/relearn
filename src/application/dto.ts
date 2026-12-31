@@ -31,6 +31,35 @@ export interface TopicListDto {
   readonly canUndo: boolean;
 }
 
+/** One mark on a calendar day: something done that day, or a review due. */
+export interface CalendarEntryDto {
+  readonly topicId: string;
+  readonly name: string;
+  /** studied / good / hard / forgot: done that day. due: a review waiting. */
+  readonly kind: 'studied' | Rating | 'due';
+  /** For due entries shown on today: days past the due date (0 if due today). */
+  readonly daysLate: number;
+}
+
+export interface CalendarDayDto {
+  readonly date: string;
+  /** Day of the month, 1 to 31. */
+  readonly day: number;
+  /** 0 is Sunday, 6 is Saturday. */
+  readonly weekday: number;
+  readonly isToday: boolean;
+  /** Done entries first (in the order they happened), then due entries by name. */
+  readonly entries: readonly CalendarEntryDto[];
+}
+
+export interface CalendarMonthDto {
+  readonly year: number;
+  /** 1 is January. */
+  readonly month: number;
+  readonly today: string;
+  readonly days: readonly CalendarDayDto[];
+}
+
 /** What a change did, so the interface can describe it. */
 export type ChangeDto =
   | { readonly kind: 'added'; readonly name: string; readonly due: string }
