@@ -102,10 +102,11 @@ Rules:
   renamed. If the file can't be read, it is kept and the user is told;
   `TopicWorkspace` refuses changes and Rust refuses to overwrite a file that
   isn't valid JSON. Never save an empty list over unreadable data.
-- **Compatibility.** While Relearn is in development, builds need not be
-  backwards compatible (data format, upgrades from 0.1.0). Once the
-  maintainer says development is over, keep data and upgrades backwards
-  compatible.
+- **Compatibility.** From 0.2.0 on, every version must open the topics and
+  settings saved by earlier ones, and install over them. New fields are
+  optional or have a default; a changed field needs a migration when loading.
+  The files in `tests/fixtures/` are what released versions saved: never edit
+  them. Add new ones when a release changes the format.
 - **Installer.** Every Windows installer must offer to uninstall an older
   version first or install over it (Tauri's reinstall page), and the
   uninstaller must let the user keep or delete their data. Tauri's "Delete
