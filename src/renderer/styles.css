@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f5f1, #17191a);
+  --card: light-dark(#ffffff, #212425);
+  --text: light-dark(#1d2321, #e6e8e6);
+  --muted: light-dark(#5f6a66, #9aa5a1);
+  --line: light-dark(#e2e0d9, #33383a);
+  --accent: light-dark(#2f6f5e, #6cc3a8);
+  --accent-text: light-dark(#ffffff, #10231d);
+  --due: light-dark(#b4531f, #f0a070);
+  --danger: light-dark(#b3261e, #f2b8b5);
+  --warn-bg: light-dark(#fdf0e6, #3a2a1f);
+  --radius: 10px;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 640px; margin: 0 auto; padding: 24px 20px 96px; }
+[hidden] { display: none !important; }
+
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 28px 0 8px; }
+.count { font-weight: 400; }
+.muted { color: var(--muted); margin: 0; }
+
+input, button { font: inherit; color: inherit; }
+input[type="text"], input[type="search"], input[type="date"] {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+button {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.link { border: 0; padding: 4px 6px; color: var(--muted); }
+button.link:hover { color: var(--text); }
+button.danger { color: var(--danger); }
+
+#add {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px;
+}
+#add label { display: flex; flex-direction: column; gap: 4px; }
+#add .grow { flex: 1 1 200px; }
+.label { font-size: 0.8rem; color: var(--muted); }
+
+#search { width: 100%; margin-top: 16px; }
+
+.topics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.topic {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.topic-row { display: flex; align-items: center; gap: 10px; }
+.topic-main { flex: 1; min-width: 0; }
+.topic-name { font-weight: 600; overflow-wrap: anywhere; }
+.topic-meta { font-size: 0.85rem; color: var(--muted); }
+.topic-meta .late { color: var(--due); }
+.topic-row input[type="text"] { width: 100%; }
+.topic-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+
+.empty { color: var(--muted); margin: 8px 0; }
+#empty { margin-top: 32px; text-align: center; }
+
+.banner { background: var(--warn-bg); border: 1px solid var(--due); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; }
+.banner p { margin: 0 0 8px; }
+.banner .muted { overflow-wrap: anywhere; font-size: 0.85rem; }
+
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.85rem; }
+footer .check { display: flex; align-items: center; gap: 8px; }
+footer .muted { margin-top: 6px; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px;
+  background: var(--text); color: var(--bg);
+  border-radius: var(--radius); padding: 10px 12px 10px 16px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  max-width: calc(100% - 32px);
+}
+#toast button { border-color: transparent; color: var(--bg); font-weight: 600; }
+#toast button:hover { border-color: var(--bg); }

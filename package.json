@@ -1,0 +1,44 @@
+{
+  "name": "relearn",
+  "productName": "Relearn",
+  "version": "0.1.0",
+  "description": "A tiny desktop app that tells you when to return to a study topic.",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "license": "MIT",
+  "author": "mattthewja",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "icons": "node scripts/make-icons.js",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.relearn.app",
+    "productName": "Relearn",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Relearn"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Education",
+      "icon": "build/icon.png"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}
