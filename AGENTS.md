@@ -150,4 +150,7 @@ data.
 
 - Ask the maintainer before creating repos, pushing to `main`, or publishing releases.
 - Add tests for any change to the domain or a use case.
+- CI (`.github/workflows/ci.yml`) must pass before merging. Pin actions to a
+  commit. Pushing a `v*` tag prepares a draft release, so ask first; the steps
+  are in CONTRIBUTING.md.
 - Record notable changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
