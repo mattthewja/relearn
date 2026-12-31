@@ -19,16 +19,20 @@ Scheduling:
 
 1. A new topic is due 1 day after its study date. The study date defaults to
    today and can be set earlier.
-2. **Reviewed** moves it to the next step: 3 days, then 1 week, then 1 month.
+2. A review is rated **Good**, **Hard** or **Forgot**. Good moves to the next
+   step: 3 days, then 1 week, then 1 month. Hard repeats the same step.
+   Forgot starts over at 1 day.
 3. Each interval counts from the day the review was done, not the day it was due.
-4. After the 1-month review the user picks the next date, and is asked again at
-   every later review. Until a date is picked the topic sits under
-   "Pick the next date".
+4. After the 1-month review the user picks the next date (Good or Hard), and
+   is asked again at every later review. Until a date is picked the topic
+   sits under "Pick the next date".
 5. One month is the same day next month, or that month's last day if it is
    shorter (Jan 31 → Feb 28 or 29).
 
 Screen: three lists (Due now, Pick the next date, Coming up); add, edit name,
-change next date, restart at 1 day, delete, undo, search.
+notes, change next date, restart at 1 day, delete, undo, search. Review opens
+a panel with a box for writing down what the user remembers (never saved), a
+button to show the topic's notes, and the three ratings.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 login hidden, with a setting to turn that off; at most one notification per
@@ -51,11 +55,11 @@ day, only when something is due, checked on launch, on wake and periodically.
 ## Data model
 
 ```json
-{ "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19" }
+{ "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9" }
 ```
 
 `stage` is the number of fixed steps finished (0–4). `due` is `null` while the
-user still has to pick a date.
+user still has to pick a date. `notes` is optional and left out when empty.
 
 ## Layout
 

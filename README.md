@@ -12,11 +12,17 @@ offline.
 2. Relearn tells you when it is due: after **1 day**, then **3 days**, then
    **1 week**, then **1 month**. Each wait counts from the day you actually
    reviewed, so a late review never shortens the next gap.
-3. After the 1-month review, you pick the next date yourself, and again after
+3. When a topic is due, click **Review**. Write down what you remember (this
+   is never saved), check it against your notes, then rate how it went:
+   - **Good** moves on to the next, longer wait.
+   - **Hard** repeats the same wait.
+   - **Forgot** starts over at 1 day.
+4. After the 1-month review, you pick the next date yourself, and again after
    every later review.
 
 The window has three lists: **Due now**, **Pick the next date** and
-**Coming up**. You can rename a topic, change its next date, restart it at
+**Coming up**. Each topic can have notes, such as where the material is or a
+few key points. You can rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
 Relearn lives in the system tray. Closing the window keeps it running; use

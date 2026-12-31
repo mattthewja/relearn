@@ -7,13 +7,29 @@ export function newTopic(id, name, studied) {
   return { id, name, last: studied, stage: 0, due: dueFor(0, studied) };
 }
 
+/** How a review went. */
+export const RATINGS = ['forgot', 'hard', 'good'];
+
 /**
- * The user reviewed the topic on `today`. It moves to the next fixed step,
- * counted from today. After the last fixed step `due` is null: the user picks.
+ * The user reviewed the topic on `today`. Every wait counts from today.
+ * - good:   move to the next fixed step.
+ * - hard:   repeat the same step.
+ * - forgot: start over at the 1-day step.
+ * Once the fixed steps are done, `due` is null and the user picks the date
+ * (unless they forgot, which starts over).
  */
-export function review(topic, today) {
-  const stage = Math.min(topic.stage + 1, LAST_STAGE);
+export function review(topic, today, rating = 'good') {
+  if (!RATINGS.includes(rating)) throw new Error(`Unknown rating: ${rating}`);
+  let stage;
+  if (rating === 'forgot') stage = 0;
+  else if (rating === 'hard') stage = topic.stage;
+  else stage = Math.min(topic.stage + 1, LAST_STAGE);
   return { ...topic, last: today, stage, due: dueFor(stage, today) };
+}
+
+export function setNotes(topic, notes) {
+  const { notes: _old, ...rest } = topic;
+  return notes ? { ...rest, notes } : rest;
 }
 
 /** Set the next date by hand (picking it, or changing it). */
@@ -66,6 +82,7 @@ export function problemWith(topics) {
       return `${where} has an invalid stage.`;
     }
     if (t.due !== null && !isDate(t.due)) return `${where} has an invalid "due" date.`;
+    if (t.notes !== undefined && typeof t.notes !== 'string') return `${where} has invalid notes.`;
   }
   return null;
 }
