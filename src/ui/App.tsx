@@ -35,6 +35,12 @@ export function App({ container }: { container: Container }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, panel, setPanel, preferencesOpen]);
 
+  const showView = (next: typeof view) => {
+    if (next === view) return;
+    setPanel(null);
+    setView(next);
+  };
+
   if (!list) return null;
   const ready = status.kind === 'ready';
   const searching = query.trim() !== '';
@@ -50,8 +56,8 @@ export function App({ container }: { container: Container }) {
           </div>
           <div className="header-actions">
             <div className="view-switch" role="group" aria-label="View">
-              <button type="button" aria-pressed={view === 'lists'} onClick={() => setView('lists')}>Lists</button>
-              <button type="button" aria-pressed={view === 'calendar'} onClick={() => { setPanel(null); setView('calendar'); }}>
+              <button type="button" aria-pressed={view === 'lists'} onClick={() => showView('lists')}>Lists</button>
+              <button type="button" aria-pressed={view === 'calendar'} onClick={() => showView('calendar')}>
                 Calendar
               </button>
             </div>
@@ -66,6 +72,9 @@ export function App({ container }: { container: Container }) {
 
         {view === 'calendar' ? (
           <CalendarView topics={topics} today={list.today} settings={settings}
+            reviewing={panel?.kind === 'review' ? panel.id : null}
+            onReviewing={(id) => setPanel(id === null ? null : { id, kind: 'review' })}
+            onRate={(id, rating) => change(() => topics.review(id, rating))}
             {...(ready ? { onAdd: (name: string, studied: string) => change(() => topics.add(name, studied)) } : {})} />
         ) : (
           <>

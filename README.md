@@ -17,6 +17,9 @@ offline.
    - **Good** moves on to the next, longer wait.
    - **Hard** repeats the same wait.
    - **Forgot** starts over at 1 day.
+
+   Studied it sooner? Review it early from **Coming up**. The wait then starts
+   again from today, and Good keeps the same wait instead of moving on.
 4. After the 1-month review, you pick the next date yourself, and again after
    every later review.
 
@@ -28,7 +31,8 @@ few key points. You can rename a topic, change its next date, restart it at
 Switch to **Calendar** at the top to see a month at a glance: each review
 you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
 a topic you studied), and the reviews coming up. Select a day to see its
-topics and the reminder time, or to add a topic you studied that day.
+topics and the reminder time, to review a topic that is due or coming up, or
+to add a topic you studied that day.
 
 Relearn lives in the system tray. Closing the window keeps it running; use
 **Quit** in the tray menu to exit. It starts hidden when you sign in, and

@@ -57,8 +57,9 @@ export function TopicCard({ topic, today, app }: Props) {
           <div className="topic-meta"><Meta topic={topic} today={today} /></div>
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
-        {topic.section === 'due' && !open('review') && (
-          <motion.button type="button" className="primary" whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
+        {topic.section !== 'pick' && !open('review') && (
+          <motion.button type="button" className={topic.section === 'due' ? 'primary' : ''}
+            aria-label={`Review ${topic.name}`} whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
             Review
           </motion.button>
         )}
@@ -87,7 +88,7 @@ export function TopicCard({ topic, today, app }: Props) {
         <NotesEditor initial={topic.notes ?? ''} onCancel={close}
           onSave={(notes) => change(() => topics.setNotes(topic.id, notes))} />
       </Collapse>
-      <Collapse open={open('review') && topic.section === 'due'}>
+      <Collapse open={open('review') && topic.section !== 'pick'}>
         <ReviewPanel topic={topic} today={today} onCancel={close}
           onRate={(rating) => change(() => topics.review(topic.id, rating))} />
       </Collapse>

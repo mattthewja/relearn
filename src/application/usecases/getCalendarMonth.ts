@@ -1,5 +1,5 @@
 import { dateFrom, daysBetween, daysInMonth, weekdayOf, type LocalDate } from '../../domain/localDate';
-import type { CalendarDayDto, CalendarEntryDto, CalendarMonthDto } from '../dto';
+import { toTopicDto, type CalendarDayDto, type CalendarEntryDto, type CalendarMonthDto } from '../dto';
 import type { Clock } from '../ports';
 import type { TopicWorkspace } from '../topicWorkspace';
 
@@ -35,12 +35,15 @@ export class GetCalendarMonth {
 
     for (const topic of this.workspace.all) {
       for (const entry of topic.history ?? []) {
-        if (inMonth(entry.date)) add(done, entry.date, { topicId: topic.id, name: topic.name, kind: entry.result, daysLate: 0 });
+        if (inMonth(entry.date)) add(done, entry.date, { topicId: topic.id, name: topic.name, kind: entry.result, daysLate: 0, topic: null });
       }
       if (topic.due !== null) {
         const shownOn = topic.due < today ? today : topic.due;
         if (inMonth(shownOn)) {
-          add(due, shownOn, { topicId: topic.id, name: topic.name, kind: 'due', daysLate: Math.max(0, daysBetween(topic.due, today)) });
+          add(due, shownOn, {
+            topicId: topic.id, name: topic.name, kind: 'due',
+            daysLate: Math.max(0, daysBetween(topic.due, today)), topic: toTopicDto(topic, today),
+          });
         }
       }
     }

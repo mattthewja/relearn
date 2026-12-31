@@ -2,7 +2,7 @@
 // objects or functions cross this boundary.
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE } from '../domain/schedule';
-import { RATINGS, reviewTopic, sectionOf, type Rating, type Section, type Topic } from '../domain/topic';
+import { isEarlyReview, RATINGS, reviewTopic, sectionOf, type Rating, type Section, type Topic } from '../domain/topic';
 import type { Theme } from './settings';
 
 export interface TopicDto {
@@ -18,7 +18,9 @@ export interface TopicDto {
   /** Days from today to the due date: 0 today, negative when late, null if no date. */
   readonly daysUntilDue: number | null;
   readonly section: Section;
-  /** For due topics: the next due date each rating would give (null = pick a date). */
+  /** True if a review today would be early, so Good repeats the current step. */
+  readonly reviewIsEarly: boolean;
+  /** The next due date each rating would give today (null = pick a date). Null while the user has to pick a date. */
   readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
 }
 
@@ -39,6 +41,8 @@ export interface CalendarEntryDto {
   readonly kind: 'studied' | Rating | 'due';
   /** For due entries shown on today: days past the due date (0 if due today). */
   readonly daysLate: number;
+  /** For due entries: the topic, so it can be reviewed from the calendar. */
+  readonly topic: TopicDto | null;
 }
 
 export interface CalendarDayDto {
@@ -121,7 +125,8 @@ export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
     due: topic.due,
     daysUntilDue: topic.due === null ? null : daysBetween(today, topic.due),
     section,
-    ratingOutcomes: section === 'due'
+    reviewIsEarly: isEarlyReview(topic, today),
+    ratingOutcomes: section !== 'pick'
       ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, today).due])) as Record<Rating, string | null>
       : null,
   };

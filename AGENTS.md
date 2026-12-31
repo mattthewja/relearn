@@ -23,6 +23,10 @@ Scheduling:
 2. A review is rated **Good**, **Hard** or **Forgot**. Good moves to the next
    step: 3 days, then 1 week, then 1 month. Hard repeats the same step.
    Forgot starts over at 1 day.
+   A topic can also be reviewed before it is due. An early Good repeats the
+   same step, like Hard. A review is early only while the step's own wait is
+   still running: if the user postponed the date by hand and that wait has
+   passed, Good moves on (`isEarlyReview`).
 3. Each interval counts from the day the review was done, not the day it was due.
 4. After the 1-month review the user picks the next date (Good or Hard), and
    is asked again at every later review. Until a date is picked the topic
@@ -40,7 +44,9 @@ what was done, from each topic's `history`: Good green, Hard amber, Forgot
 red, Studied (added or restarted) blue. Reviews waiting show as rings on
 their due date, or on today when late. Topics waiting for a picked date are
 not shown. Selecting a day lists its entries, and the reminder time on days
-with something due. Today and earlier days also have a field to add a topic
+with something due. Due and coming topics can be reviewed there, in the same
+panel as in the lists; today also has a Review early button that lists every
+coming topic. Today and earlier days also have a field to add a topic
 studied that day. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
