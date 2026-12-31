@@ -43,6 +43,11 @@ export function clockTime(hhmm: string): string {
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
+/** "1 topic", "5 topics". */
+export function countTopics(count: number): string {
+  return count === 1 ? '1 topic' : `${count} topics`;
+}
+
 /** The toast message for a change. */
 export function describeChange(change: ChangeDto, today: string): string {
   const when = (due: string) => relativeDays(daysFrom(today, due));
@@ -59,6 +64,10 @@ export function describeChange(change: ChangeDto, today: string): string {
     case 'notes-saved': return `Notes saved for “${change.name}”.`;
     case 'notes-removed': return `Notes removed from “${change.name}”.`;
     case 'deleted': return `Deleted “${change.name}”.`;
+    case 'imported':
+      return change.mode === 'replace'
+        ? `Your topics were replaced with ${countTopics(change.count)}.`
+        : `Added ${countTopics(change.count)}.`;
     case 'undone': return 'Undone.';
   }
 }

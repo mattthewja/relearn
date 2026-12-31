@@ -1,7 +1,8 @@
 // In-memory adapters: used by tests, and when the page runs in a plain
 // browser (npm run dev) instead of inside the Tauri app.
 import type {
-  AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, SettingsRepository, TopicRepository, WindowTheme,
+  AppDetails, AppInfoSource, Autostart, DataLocation, Notifier, PickedTopics, SettingsRepository, TopicFiles,
+  TopicRepository, WindowTheme,
 } from '../../application/ports';
 import { DEFAULT_SETTINGS, type Settings, type Theme } from '../../application/settings';
 import type { Topic } from '../../domain/topic';
@@ -75,5 +76,21 @@ export class MemoryAppInfo implements AppInfoSource {
 
   async details(): Promise<AppDetails> {
     return this.info;
+  }
+}
+
+/** `picked` is what the user "chooses" to import; null means they cancel. */
+export class MemoryTopicFiles implements TopicFiles {
+  exported: { name: string; topics: readonly Topic[] } | null = null;
+  constructor(public picked: PickedTopics | null = null, private readonly cancelSave = false) {}
+
+  async save(topics: readonly Topic[], suggestedName: string): Promise<string | null> {
+    if (this.cancelSave) return null;
+    this.exported = { name: suggestedName, topics };
+    return suggestedName;
+  }
+
+  async open(): Promise<PickedTopics | null> {
+    return this.picked;
   }
 }

@@ -23,7 +23,7 @@ export type OpenPanel =
 const TOAST_MS = 6000;
 
 export function useRelearn(container: Container) {
-  const { topics, settings: settingsController } = container;
+  const { topics, settings: settingsController, transfer } = container;
   const [status, setStatus] = useState<LoadStatus>({ kind: 'loading' });
   const [query, setQuery] = useState('');
   const [list, setList] = useState<TopicListDto | null>(null);
@@ -134,7 +134,7 @@ export function useRelearn(container: Container) {
     setQuery, setPanel, change, undo, setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
-    topics,
+    topics, transfer,
   };
 }
 

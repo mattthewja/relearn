@@ -14,6 +14,11 @@ export class ReadOnlyError extends Error {
   }
 }
 
+/** The file chosen for import is not a usable list of topics. Nothing was changed. */
+export class ImportFileError extends Error {
+  override name = 'ImportFileError';
+}
+
 export class TopicNotFoundError extends Error {
   override name = 'TopicNotFoundError';
   constructor(id: string) {

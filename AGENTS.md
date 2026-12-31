@@ -53,9 +53,14 @@ Preferences (header button) opens a dialog over the screen (the shared
 `Dialog` component). Sections: Appearance (theme System / Light / Dark; the
 page follows it through CSS `color-scheme`, the window frame through the
 `WindowTheme` port), Reminders (on/off, time), Startup (open at sign-in),
-About and data (version, data folder, open it). New settings go there as new
-sections, not into the main layout. Settings live in `settings.json` next to
-`topics.json`.
+Backup (export, import), About (version, license, data folder, open it). New
+settings go there as new sections, not into the main layout. Settings live in
+`settings.json` next to `topics.json`.
+
+Export and import use the `topics.json` format, so a copy of that file can be
+imported. Choosing a file only shows a preview; the user then adds the topics
+whose id they don't have (theirs are never changed) or replaces the list. An
+import is one undoable change. Unreadable topics can't be exported.
 
 ## Architecture
 
@@ -73,10 +78,10 @@ composition: wires everything; the only module that imports from every layer
 | Domain | `src/domain/` | Entities (`Topic`), value objects (`LocalDate`), the schedule, business rules, `DomainError`. Pure functions, no I/O. | Nothing outside domain |
 | Application | `src/application/` | Use cases (`usecases/`, one class per action with `execute()`), ports (interfaces in `ports.ts`), DTOs and mappers (`dto.ts`), `TopicWorkspace` (load, ordered changes, saving, undo). | domain |
 | Interface | `src/interface/` | Controllers that the UI calls (validate raw input, call use cases, return DTOs) and background schedulers. | application, domain |
-| Infrastructure | `src/infrastructure/` | Adapters for ports: `tauri/` (data files, notifications, autostart, window theme, app info), `memory/` (tests and browser preview), `system/` (clock, ids). | application, domain |
+| Infrastructure | `src/infrastructure/` | Adapters for ports: `tauri/` (data files, notifications, autostart, window theme, app info, export and import files), `memory/` (tests and browser preview), `system/` (clock, ids). | application, domain |
 | UI | `src/ui/` | React components, hooks, formatting, styles, Motion animations. Works only with controllers and DTOs. | interface, application DTO types |
 | Composition | `src/composition/container.ts` | Builds adapters, use cases and controllers. | everything |
-| Native shell | `src-tauri/` | Rust: window, tray, single instance, plugins, and the `read_data` / `write_data` / `reveal_data` / `app_info` commands. No study logic. | — |
+| Native shell | `src-tauri/` | Rust: window, tray, single instance, plugins, and the `read_data` / `write_data` / `reveal_data` / `export_file` / `import_file` / `app_info` commands. No study logic. | — |
 
 Rules:
 
@@ -116,7 +121,9 @@ Rules:
   `data_dir()` changes, change the hook too.
 - **Security.** Keep the CSP in `tauri.conf.json`. Grant only the plugin
   permissions the window needs in `src-tauri/capabilities/default.json`. The
-  Rust data commands accept only the file names in `DATA_FILES`.
+  Rust data commands accept only the file names in `DATA_FILES`. Export and
+  import open the system's dialogs from Rust (`transfer.rs`), so the page
+  never chooses a path; don't give the page dialog or file-system access.
 - **Offline.** No network requests at runtime; fonts and assets are bundled.
 - **Motion.** Keep animations short. `MotionConfig reducedMotion="user"` in
   `App.tsx` respects the system's reduced-motion setting.
