@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { UnavailableTopicDto } from '../../application/dto';
 import { countTopics, shortDate } from '../format';
 import type { Relearn } from '../hooks/useRelearn';
 import { TopicLists } from './TopicLists';
@@ -18,8 +17,6 @@ export function LogReview({ day, app }: Props) {
 
   const { list, unavailable } = app.topics.loggable(day, query);
   const found = list.due.length + list.later.length;
-  const reason = ({ problem, lastReviewed }: UnavailableTopicDto) => (problem === 'done-since'
-    ? `studied or reviewed later, on ${shortDate(lastReviewed, list.today)}` : 'pick its next date first');
 
   return (
     <div className="log-review">
@@ -32,7 +29,9 @@ export function LogReview({ day, app }: Props) {
         <details key={String(found === 0)} open={found === 0} className="unavailable">
           <summary>{countTopics(unavailable.length)} can’t be chosen</summary>
           <ul>
-            {unavailable.map((topic) => <li key={topic.topicId}><strong>{topic.name}</strong>: {reason(topic)}</li>)}
+            {unavailable.map(({ topicId, name, lastReviewed }) => (
+              <li key={topicId}><strong>{name}</strong>: studied or reviewed later, on {shortDate(lastReviewed, list.today)}</li>
+            ))}
           </ul>
         </details>
       )}

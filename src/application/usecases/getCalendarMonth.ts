@@ -13,7 +13,7 @@ export interface GetCalendarMonthInput {
 /**
  * A month of the calendar. Past days show what was done (studied or a
  * rated review). Reviews still waiting show on their due date, or on today
- * if they are late. Topics waiting for the user to pick a date show nowhere.
+ * if they are late.
  */
 export class GetCalendarMonth {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}

@@ -46,7 +46,7 @@ export function App({ container }: { container: Container }) {
   if (!list) return null;
   const ready = status.kind === 'ready';
   const searching = query.trim() !== '';
-  const shown = list.due.length + list.pick.length + list.later.length;
+  const shown = list.due.length + list.later.length;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -86,7 +86,7 @@ export function App({ container }: { container: Container }) {
             {ready && list.total === 0 && (
               <p className="empty intro">
                 Add something you studied. Relearn tells you when to come back to it: after 1 day, 3 days, 1 week
-                and 1 month, then on dates you pick.
+                and 1 month, then after as long as you choose.
               </p>
             )}
             {searching && shown === 0 && <p className="empty">No topics match your search.</p>}

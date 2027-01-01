@@ -18,13 +18,12 @@ interface Props {
 
 export type DoneByTopic = ReadonlyMap<string, readonly CalendarEntryDto['kind'][]>;
 
-/** The three lists of topic cards, for Lists and for a day in the calendar. */
+/** The two lists of topic cards, for Lists and for a day in the calendar. */
 export function TopicLists({ id, list, app, nothingDueText, doneThatDay, logDay }: Props) {
   const shared = { today: list.today, app, ...(doneThatDay ? { doneThatDay } : {}), ...(logDay ? { logDay } : {}) };
   return (
     <LayoutGroup id={id}>
       <TopicSection title="Due now" topics={list.due} {...shared} {...(nothingDueText ? { emptyText: nothingDueText } : {})} />
-      <TopicSection title="Pick the next date" topics={list.pick} {...shared} />
       <TopicSection title="Coming up" topics={list.later} {...shared} />
     </LayoutGroup>
   );

@@ -2,7 +2,7 @@
 // returns a new topic and never changes the one passed in.
 import { DomainError } from './errors';
 import { isLocalDate, type LocalDate } from './localDate';
-import { dueFor, isStage, LAST_STAGE, type Stage } from './schedule';
+import { dateAfter, dueFor, isStage, LAST_STAGE, suggestWait, type Stage, type Wait } from './schedule';
 
 export type TopicId = string;
 
@@ -12,8 +12,8 @@ export interface Topic {
   /** The day the topic was last studied or reviewed. */
   readonly last: LocalDate;
   readonly stage: Stage;
-  /** Next review date; null while the user still has to pick one. */
-  readonly due: LocalDate | null;
+  /** Next review date. */
+  readonly due: LocalDate;
   readonly notes?: string;
   /** What was done on which day, oldest first. Left out when empty (data from before it was kept). */
   readonly history?: readonly HistoryEntry[];
@@ -48,17 +48,15 @@ export interface DayMark {
 
 /**
  * Every calendar day a topic belongs to: what was done, oldest first, then the
- * waiting review on its due date, or on today if it is late. A topic waiting
- * for the user to pick a date has no due mark.
+ * waiting review on its due date, or on today if it is late.
  */
 export function dayMarks(topic: Topic, today: LocalDate): DayMark[] {
   const done = (topic.history ?? []).map(({ date, result }): DayMark => ({ date, kind: result }));
-  if (topic.due === null) return done;
   return [...done, { date: topic.due < today ? today : topic.due, kind: 'due' }];
 }
 
 /** Which list a topic belongs in. */
-export type Section = 'due' | 'pick' | 'later';
+export type Section = 'due' | 'later';
 
 export const MAX_NAME_LENGTH = 200;
 export const MAX_NOTES_LENGTH = 5000;
@@ -84,7 +82,7 @@ function cleanName(name: string): string {
 export function createTopic(id: TopicId, name: string, studied: LocalDate, today: LocalDate): Topic {
   if (studied > today) throw new DomainError('The study date cannot be in the future.');
   return {
-    id, name: cleanName(name), last: studied, stage: 0, due: dueFor(0, studied),
+    id, name: cleanName(name), last: studied, stage: 0, due: dueFor(0, studied)!,
     history: [{ date: studied, result: 'studied' }],
   };
 }
@@ -96,39 +94,54 @@ export function createTopic(id: TopicId, name: string, studied: LocalDate, today
  * date is early.
  */
 export function isEarlyReview(topic: Topic, today: LocalDate): boolean {
-  if (topic.due === null || today >= topic.due) return false;
+  if (today >= topic.due) return false;
   const stepEnds = dueFor(topic.stage, topic.last);
   return stepEnds === null || today < stepEnds;
 }
 
 /**
- * The user reviewed the topic on `today`. Every wait counts from today.
  * good: next fixed step, or the same step again if the review was early
  * (remembering after 2 days doesn't show it would last a week).
  * hard: the same step again. forgot: back to 1 day.
- * After the fixed steps, good and hard leave `due` null so the user picks.
+ */
+function stageAfter(topic: Topic, rating: Rating, day: LocalDate): Stage {
+  if (rating === 'forgot') return 0;
+  if (rating === 'hard' || isEarlyReview(topic, day)) return topic.stage;
+  return Math.min(topic.stage + 1, LAST_STAGE) as Stage;
+}
+
+/** When a topic reviewed on `day` is next due; null if the user has to choose the wait. */
+export function dueAfter(topic: Topic, rating: Rating, day: LocalDate): LocalDate | null {
+  return dueFor(stageAfter(topic, rating, day), day);
+}
+
+/**
+ * The wait to offer where the user has to choose one; null where it is fixed.
+ * Good: twice the time since the last review. Hard: the same time again.
+ */
+export function suggestedWait(topic: Topic, rating: Rating, day: LocalDate): Wait | null {
+  return dueAfter(topic, rating, day) === null ? suggestWait(topic.last, day, rating === 'good' ? 2 : 1) : null;
+}
+
+/**
+ * The user reviewed the topic on `today`. Every wait counts from today. Once
+ * the fixed steps are done, good and hard need `wait`; otherwise it is not used.
  * What the user wrote is kept with the review.
  */
-export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text: ReviewText = {}): Topic {
+export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text: ReviewText = {}, wait?: Wait): Topic {
   const recall = cleanText(text.recall, 'What you write', MAX_RECALL_LENGTH);
   const note = cleanNote(text.note);
-  let stage: Stage;
-  if (rating === 'forgot') stage = 0;
-  else if (rating === 'hard' || isEarlyReview(topic, today)) stage = topic.stage;
-  else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
+  const due = dueAfter(topic, rating, today) ?? (wait && dateAfter(today, wait));
+  if (!due) throw new DomainError('Choose when to review this topic next.');
   return withHistory(
-    { ...topic, last: today, stage, due: dueFor(stage, today) },
+    { ...topic, last: today, stage: stageAfter(topic, rating, today), due },
     { date: today, result: rating, ...(recall ? { recall } : {}), ...(note ? { note } : {}) },
   );
 }
 
-/** Why a review on an earlier day can't be logged. */
-export type LogProblem = 'done-since' | 'needs-date';
-
-/** A review can't be logged before the topic's latest study or review, or while the user has to pick its next date. */
-export function logProblem(topic: Topic, day: LocalDate): LogProblem | null {
-  if (day < topic.last) return 'done-since';
-  return topic.due === null ? 'needs-date' : null;
+/** A review can't be logged before the topic's latest study or review. */
+export function canLogReview(topic: Topic, day: LocalDate): boolean {
+  return day >= topic.last;
 }
 
 /**
@@ -136,12 +149,10 @@ export function logProblem(topic: Topic, day: LocalDate): LogProblem | null {
  * made on that day, so the next date counts from it and may have passed
  * already. There is no recall text: that only works at the time.
  */
-export function logReview(topic: Topic, rating: Rating, day: LocalDate, today: LocalDate, note?: string): Topic {
+export function logReview(topic: Topic, rating: Rating, day: LocalDate, today: LocalDate, note?: string, wait?: Wait): Topic {
   if (day > today) throw new DomainError('The review day cannot be in the future.');
-  const problem = logProblem(topic, day);
-  if (problem === 'done-since') throw new DomainError('This topic was studied or reviewed after that day.');
-  if (problem === 'needs-date') throw new DomainError('Pick the next date of this topic first.');
-  return reviewTopic(topic, rating, day, note === undefined ? {} : { note });
+  if (!canLogReview(topic, day)) throw new DomainError('This topic was studied or reviewed after that day.');
+  return reviewTopic(topic, rating, day, note === undefined ? {} : { note }, wait);
 }
 
 function cleanText(text: string | undefined, what: string, max: number): string {
@@ -189,21 +200,15 @@ export function removeRecall(topic: Topic, index: number): Topic {
   };
 }
 
-/**
- * Set the next date by hand. Picking a date (when none is set) must be after
- * today; changing an existing date may be today, which makes it due now.
- */
+/** Change the next date by hand. Today makes the topic due now. */
 export function setNextDate(topic: Topic, date: LocalDate, today: LocalDate): Topic {
-  const earliestOk = topic.due === null ? date > today : date >= today;
-  if (!earliestOk) {
-    throw new DomainError(topic.due === null ? 'Pick a date after today.' : 'The next date cannot be in the past.');
-  }
+  if (date < today) throw new DomainError('The next date cannot be in the past.');
   return { ...topic, due: date };
 }
 
 /** Start over at the 1-day step, from today. */
 export function restartTopic(topic: Topic, today: LocalDate): Topic {
-  return withHistory({ ...topic, last: today, stage: 0, due: dueFor(0, today) }, { date: today, result: 'studied' });
+  return withHistory({ ...topic, last: today, stage: 0, due: dueFor(0, today)! }, { date: today, result: 'studied' });
 }
 
 export function renameTopic(topic: Topic, name: string): Topic {
@@ -219,7 +224,6 @@ export function setNotes(topic: Topic, notes: string): Topic {
 }
 
 export function sectionOf(topic: Topic, today: LocalDate): Section {
-  if (topic.due === null) return 'pick';
   return topic.due <= today ? 'due' : 'later';
 }
 
@@ -227,6 +231,20 @@ export function sectionOf(topic: Topic, today: LocalDate): Section {
 export function topicsNotIn(current: readonly Topic[], incoming: readonly Topic[]): Topic[] {
   const ids = new Set(current.map((t) => t.id));
   return incoming.filter((t) => !ids.has(t.id));
+}
+
+/**
+ * Up to 0.4.0 a topic past the fixed steps had no next date until the user
+ * picked one. Such a topic gets the one that would now be suggested, counted
+ * from its last review, so it can be due already.
+ */
+function withDate(topic: Omit<Topic, 'due'> & { readonly due: LocalDate | null }): Topic {
+  const fixed = topic.due ?? dueFor(topic.stage, topic.last);
+  if (fixed !== null) return { ...topic, due: fixed };
+  const [before, latest] = [topic.history?.at(-2), topic.history?.at(-1)];
+  const factor = latest?.result === 'good' ? 2 : 1;
+  const wait: Wait = before && isReview(before) ? suggestWait(before.date, topic.last, factor) : { count: factor, unit: 'months' };
+  return { ...topic, due: dateAfter(topic.last, wait) };
 }
 
 /** Check data read from storage. Returns the topics, or throws with the first problem found. */
@@ -249,7 +267,7 @@ export function validateTopics(data: unknown): Topic[] {
       throw new DomainError(`${where} has an invalid history.`);
     }
   });
-  return data as Topic[];
+  return (data as Parameters<typeof withDate>[0][]).map(withDate);
 }
 
 function isHistoryEntry(value: unknown): value is HistoryEntry {

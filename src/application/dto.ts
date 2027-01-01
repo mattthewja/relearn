@@ -1,9 +1,9 @@
 // Plain data the application hands to the interface layer. No domain
 // objects or functions cross this boundary.
 import { daysBetween, type LocalDate } from '../domain/localDate';
-import { LAST_STAGE } from '../domain/schedule';
+import { LAST_STAGE, type WaitUnit } from '../domain/schedule';
 import {
-  currentNote, isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type LogProblem, type Rating, type Section, type Topic,
+  currentNote, dueAfter, isEarlyReview, lastRecall, RATINGS, sectionOf, suggestedWait, type HistoryResult, type Rating, type Section, type Topic,
 } from '../domain/topic';
 import type { Theme } from './settings';
 
@@ -16,18 +16,26 @@ export interface TopicDto {
   /** True while the topic is on the fixed 1 day / 3 days / 1 week / 1 month steps. */
   readonly onFixedSteps: boolean;
   readonly lastReviewed: string;
-  readonly due: string | null;
-  /** Days from today to the due date: 0 today, negative when late, null if no date. */
-  readonly daysUntilDue: number | null;
+  readonly due: string;
+  /** Days from today to the due date: 0 today, negative when late. */
+  readonly daysUntilDue: number;
   readonly section: Section;
   /** True if a review today, or on the day being logged, is early, so Good repeats the current step. */
   readonly reviewIsEarly: boolean;
-  /** The next due date each rating would give today, or on the day being logged (null = pick a date). Null while the user has to pick a date. */
-  readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
+  /** The next due date each rating would give today, or on the day being logged. Null where the user has to choose the wait. */
+  readonly ratingOutcomes: Readonly<Record<Rating, string | null>>;
+  /** The wait to offer for each rating where the user has to choose one. */
+  readonly suggestedWaits: Readonly<Record<Rating, WaitDto | null>>;
   /** What the user wrote most recently in an earlier review, to compare with. */
   readonly lastRecall: { readonly date: string; readonly text: string } | null;
   /** What the user wanted to work on after the latest review. */
   readonly workOn: string | null;
+}
+
+/** How long until the next review, such as 2 months. */
+export interface WaitDto {
+  readonly count: number;
+  readonly unit: WaitUnit;
 }
 
 /** Everything done on one topic, newest first. */
@@ -53,7 +61,6 @@ export interface TopicListDto {
   readonly today: string;
   readonly total: number;
   readonly due: readonly TopicDto[];
-  readonly pick: readonly TopicDto[];
   readonly later: readonly TopicDto[];
   readonly canUndo: boolean;
 }
@@ -67,8 +74,7 @@ export interface LoggableTopicsDto {
 export interface UnavailableTopicDto {
   readonly topicId: string;
   readonly name: string;
-  /** done-since: studied or reviewed after that day. needs-date: the user has to pick its next date first. */
-  readonly problem: LogProblem;
+  /** After the day being logged, which is why it can't be chosen. */
   readonly lastReviewed: string;
 }
 
@@ -104,7 +110,7 @@ export type ChangeDto =
   | { readonly kind: 'added'; readonly name: string; readonly due: string }
   | {
     readonly kind: 'reviewed'; readonly topicId: string; readonly name: string; readonly rating: Rating;
-    readonly due: string | null; readonly recall: string | null; readonly note: string | null;
+    readonly due: string; readonly recall: string | null; readonly note: string | null;
     /** The day it was logged on, when that isn't simply a review made now. */
     readonly loggedOn?: string;
   }
@@ -167,7 +173,7 @@ export interface AboutDto {
 
 /** `reviewDay`: the day a review would be recorded on, if not today. */
 export function toTopicDto(topic: Topic, today: LocalDate, reviewDay = today): TopicDto {
-  const section = sectionOf(topic, today);
+  const byRating = <T>(of: (rating: Rating) => T) => Object.fromEntries(RATINGS.map((r) => [r, of(r)])) as Record<Rating, T>;
   return {
     id: topic.id,
     name: topic.name,
@@ -176,12 +182,11 @@ export function toTopicDto(topic: Topic, today: LocalDate, reviewDay = today): T
     onFixedSteps: topic.stage < LAST_STAGE,
     lastReviewed: topic.last,
     due: topic.due,
-    daysUntilDue: topic.due === null ? null : daysBetween(today, topic.due),
-    section,
+    daysUntilDue: daysBetween(today, topic.due),
+    section: sectionOf(topic, today),
     reviewIsEarly: isEarlyReview(topic, reviewDay),
-    ratingOutcomes: section !== 'pick'
-      ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, reviewDay).due])) as Record<Rating, string | null>
-      : null,
+    ratingOutcomes: byRating((r) => dueAfter(topic, r, reviewDay)),
+    suggestedWaits: byRating((r) => suggestedWait(topic, r, reviewDay)),
     lastRecall: lastRecall(topic),
     workOn: currentNote(topic),
   };

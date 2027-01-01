@@ -1,14 +1,21 @@
 // What the user has written but not saved yet. Kept only while Relearn runs,
 // so closing a panel or dialog never loses it.
 
+export interface DraftWait {
+  readonly count: string;
+  readonly unit: string;
+}
+
 /** A review that isn't rated yet. */
 export interface Draft {
   /** What the user remembers. */
   readonly recall: string;
   /** What to work on next. */
   readonly note: string;
-  /** Chosen, but waiting for the note. */
-  readonly rating: 'hard' | 'forgot' | null;
+  /** Chosen, but waiting for the note or for when to review next. */
+  readonly rating: 'good' | 'hard' | 'forgot' | null;
+  /** When to review next, if the user changed the suggestion for this rating. As typed. */
+  readonly wait: DraftWait | null;
 }
 
 /** By `draftKey`. */
@@ -17,7 +24,7 @@ export type Drafts = Readonly<Record<string, Draft>>;
 /** A review being logged on an earlier day has its own draft, beside the topic's usual one. */
 export const draftKey = (topicId: string, logDay?: string) => (logDay === undefined ? topicId : `${topicId}@${logDay}`);
 
-export const EMPTY_DRAFT: Draft = { recall: '', note: '', rating: null };
+export const EMPTY_DRAFT: Draft = { recall: '', note: '', rating: null, wait: null };
 
 export function hasDraft(drafts: Drafts, key: string): boolean {
   return Object.hasOwn(drafts, key);

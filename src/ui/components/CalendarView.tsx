@@ -42,7 +42,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
   const selectedDay = month(monthIndexOf(selected)).days.find((d) => d.date === selected)!;
 
   const dayList = topics.onDay(selectedDay.date);
-  const onThisDay = new Set([...dayList.due, ...dayList.pick, ...dayList.later].map((topic) => topic.id));
+  const onThisDay = new Set([...dayList.due, ...dayList.later].map((topic) => topic.id));
   const doneThatDay = new Map<string, CalendarEntryDto['kind'][]>();
   for (const { topicId, kind } of selectedDay.entries) {
     if (kind !== 'due') doneThatDay.set(topicId, [...(doneThatDay.get(topicId) ?? []), kind]);
@@ -140,7 +140,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
               setEarlyOpen(!earlyOpen);
             }}>Review early ({coming.length})</button>
             <Collapse open={earlyOpen}>
-              <TopicLists id="early" list={{ ...everything, due: [], pick: [], later: coming }} app={app} />
+              <TopicLists id="early" list={{ ...everything, due: [], later: coming }} app={app} />
             </Collapse>
           </div>
         )}

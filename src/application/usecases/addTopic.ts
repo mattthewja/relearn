@@ -20,7 +20,7 @@ export class AddTopic {
     return this.workspace.mutate((topics) => {
       const id = this.ids.next(new Set(topics.map((t) => t.id)));
       const topic = createTopic(id, name, studied, this.clock.today());
-      return { topics: [...topics, topic], result: { kind: 'added', name: topic.name, due: topic.due! } };
+      return { topics: [...topics, topic], result: { kind: 'added', name: topic.name, due: topic.due } };
     });
   }
 }

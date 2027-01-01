@@ -7,6 +7,8 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- Relearn suggests when to review next after the 1-month review: twice the last
+  wait after Good, the same wait after Hard.
 - Log a review you did on an earlier day: select the day in the calendar, then
   **Log a review**. The next date counts from that day.
 - Scroll between months in the calendar, so the end of one month and the start
@@ -15,6 +17,10 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Changed
 
+- After the 1-month review you choose how long to wait (days, weeks, months or
+  years) as part of the review, instead of picking a date afterwards. The
+  **Pick the next date** list is gone. Topics that were in it get the suggested
+  date, counted from their last review.
 - Changing the month in the calendar keeps the day you picked. **Today** goes
   back to today.
 
