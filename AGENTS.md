@@ -50,6 +50,9 @@ the text with the review; there is no setting for it. Closing the panel keeps
 the text, the note, the chosen rating and wait as the topic's draft, in memory, until
 it is saved. Undoing a review puts its text and note back as the draft.
 
+A topic's ⋯ menu (`ActionsMenu`) floats over the page and never moves it. It is not
+a panel: opening it leaves the card's open panel as it is.
+
 Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 `history`, newest first, with what was written. The text of one review can be
 deleted, and its note added, changed or removed; its rating and the schedule
@@ -72,7 +75,8 @@ field to add a topic studied that day. Earlier days have a Log a review button
 (`LogReview`): a search and the same cards, which record a review on that day
 (`logReview`) with the usual rules, counted from it. It has no recall box, only
 the note. Topics studied or reviewed after that day can't be chosen and are
-listed with the reason. History starts when it was added; older data has none.
+listed with the reason. Log a past review in a topic's ⋯ menu (`LogPanel`) does
+the same from any card, with a field for the day. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per

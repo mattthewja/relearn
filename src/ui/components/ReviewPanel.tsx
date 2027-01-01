@@ -24,9 +24,11 @@ interface Props {
   onCancel: () => void;
   /** The review was done on this day: there is nothing to recall any more, only its rating and note. */
   logDay?: string;
+  /** Leave the keyboard where it is until a rating is chosen. */
+  keepFocus?: boolean;
 }
 
-export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, logDay }: Props) {
+export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, logDay, keepFocus = false }: Props) {
   // Hidden until asked for: seeing it first would turn recalling into reading.
   const [checking, setChecking] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -39,6 +41,7 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
   useEffect(() => {
     const back = draft.rating === null ? wasChosen.current : null;
     wasChosen.current = draft.rating;
+    if (keepFocus && !back && !draft.rating) return;
     const target = panelRef.current?.querySelector<HTMLElement>(
       back ? `[data-rating="${back}"]` : draft.rating ? '[data-box="note"], [data-box="wait"]' : '[data-box="recall"], [data-rating]',
     );
@@ -46,7 +49,7 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
     // Continue a draft at its end.
     if (target instanceof HTMLTextAreaElement) target.setSelectionRange(target.value.length, target.value.length);
     if (target instanceof HTMLInputElement) target.select();
-  }, [draft.rating]);
+  }, [draft.rating, keepFocus]);
 
   const { rating: chosen } = draft;
   // After the fixed steps the user chooses the wait, starting from a suggestion.

@@ -29,7 +29,7 @@ export function App({ container }: { container: Container }) {
         e.preventDefault();
         void undo();
       }
-      if (e.key === 'Escape' && panel && (panel.kind === 'review' || panel.kind === 'menu' || !isTyping(e.target))) {
+      if (e.key === 'Escape' && panel && (['review', 'log'].includes(panel.kind) || !isTyping(e.target))) {
         setPanel(null);
       }
     };

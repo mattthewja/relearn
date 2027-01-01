@@ -169,6 +169,9 @@ describe('logging a past review', () => {
     expect(unavailable).toEqual([
       { topicId: 'c', name: 'Enzymes', lastReviewed: '2027-01-19' },
     ]);
+    const one = (id: string) => new ListLoggableTopics(workspace, clock).execute({ day: d('2027-01-18'), id });
+    expect(one('b').list.later.map((t) => t.id)).toEqual(['b']);
+    expect(one('c')).toMatchObject({ list: { due: [], later: [] }, unavailable: [{ topicId: 'c' }] });
     expect(loggable('2027-01-18', 'enz')).toMatchObject({ list: { due: [], later: [] }, unavailable: [{ topicId: 'c' }] });
   });
 

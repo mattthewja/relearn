@@ -24,7 +24,7 @@ export type LoadStatus =
  * the list for logging a review on that day, which can show a topic a second time.
  */
 export type OpenPanel =
-  | { readonly id: string; readonly kind: 'menu' | 'review' | 'rename' | 'date' | 'notes'; readonly logDay?: string | undefined }
+  | { readonly id: string; readonly kind: 'review' | 'log' | 'rename' | 'date' | 'notes'; readonly logDay?: string | undefined }
   | null;
 
 const TOAST_MS = 6000;

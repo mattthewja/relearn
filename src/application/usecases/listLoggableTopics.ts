@@ -1,5 +1,5 @@
 import type { LocalDate } from '../../domain/localDate';
-import { canLogReview } from '../../domain/topic';
+import { canLogReview, type TopicId } from '../../domain/topic';
 import { toTopicDto, type LoggableTopicsDto, type TopicDto, type UnavailableTopicDto } from '../dto';
 import type { Clock } from '../ports';
 import type { TopicWorkspace } from '../topicWorkspace';
@@ -9,17 +9,20 @@ export interface ListLoggableTopicsInput {
   /** The day the review was done. */
   readonly day: LocalDate;
   readonly query?: string;
+  /** Only this topic. */
+  readonly id?: TopicId;
 }
 
 /** The topics a review on `day` can be logged for, in the usual lists, and why the others can't be chosen. */
 export class ListLoggableTopics {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 
-  execute({ day, query = '' }: ListLoggableTopicsInput): LoggableTopicsDto {
+  execute({ day, query = '', id }: ListLoggableTopicsInput): LoggableTopicsDto {
     const today = this.clock.today();
     const available: TopicDto[] = [];
     const unavailable: UnavailableTopicDto[] = [];
-    for (const topic of this.workspace.all.filter(nameMatches(query))) {
+    const named = nameMatches(query);
+    for (const topic of this.workspace.all.filter((t) => named(t) && (id === undefined || t.id === id))) {
       if (canLogReview(topic, day)) available.push(toTopicDto(topic, today, day));
       else unavailable.push({ topicId: topic.id, name: topic.name, lastReviewed: topic.last });
     }
