@@ -38,7 +38,7 @@ you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
 a topic you studied), and the reviews coming up. Select a day to see just its
 topics, with everything you can do in the lists, or to add a topic you studied
 that day. Reviewed something away from your computer? Select the day and choose
-**Log a review**.
+**Log a review**, or use **Log a past review** in the topic's ⋯ menu.
 
 Relearn lives in the system tray. Closing the window keeps it running; use
 **Quit** in the tray menu to exit. It starts hidden when you sign in, and

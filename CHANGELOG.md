@@ -3,6 +3,18 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- **Log a past review** in each topic's ⋯ menu: choose the day you did it, then
+  rate it. You no longer have to find the day in the calendar first.
+
+### Changed
+
+- A topic's ⋯ menu opens over the page instead of inside the card, so nothing
+  moves. Opening it no longer closes a review or note you have open.
+
 ## 0.5.0 - 2027-01-01
 
 ### Added

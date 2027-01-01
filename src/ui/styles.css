@@ -84,7 +84,17 @@ form.add .grow { flex: 1 1 200px; }
 .topic-meta { font-size: 0.85rem; color: var(--muted); }
 .topic-meta .late { color: var(--due); }
 .topic-row input[type="text"] { width: 100%; }
-.topic-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+/* A topic's ⋯ menu: over the page, placed by ActionsMenu. */
+.menu {
+  position: absolute; top: 0; left: 0; z-index: 5; overflow-y: auto;
+  display: flex; flex-direction: column; min-width: 176px; padding: 4px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.2);
+}
+.menu button { flex: none; border: 0; border-radius: 6px; padding: 6px 10px; text-align: left; }
+.menu button:not(:disabled):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--text) 8%, var(--card)); }
+.menu button:focus-visible { outline-offset: -2px; }
+.menu hr { flex: none; width: auto; margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 
 .empty { color: var(--muted); margin: 8px 0; }

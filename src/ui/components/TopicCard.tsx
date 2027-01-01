@@ -1,11 +1,14 @@
 import { motion } from 'motion/react';
+import { useState } from 'react';
 import type { CalendarEntryDto, TopicDto } from '../../application/dto';
 import { draftKey, draftOf, hasDraft } from '../drafts';
 import { KIND_LABELS, relativeDays, reviewName, shortDate } from '../format';
 import type { OpenPanel, Relearn } from '../hooks/useRelearn';
+import { addDays } from '../months';
 import { ActionsMenu } from './ActionsMenu';
 import { Collapse } from './Collapse';
 import { DateEditor } from './DateEditor';
+import { LogPanel } from './LogPanel';
 import { NameEditor } from './NameEditor';
 import { NotesEditor } from './NotesEditor';
 import { ReviewPanel } from './ReviewPanel';
@@ -43,7 +46,9 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
   const key = draftKey(topic.id, logDay);
   const started = hasDraft(drafts, key);
   const reviewText = logDay ? 'Log review' : 'Review';
-  const menuOpen = open('menu');
+  /** The day chosen for logging a past review, until the card goes away. */
+  const [pastDay, setPastDay] = useState<string | null>(null);
+  const yesterday = addDays(today, -1);
 
   return (
     <motion.li
@@ -76,18 +81,18 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
             {started ? 'Continue review' : reviewText}
           </motion.button>
         )}
-        <button type="button" className="link" title="More actions" aria-label={`More actions for ${topic.name}`}
-          aria-expanded={menuOpen} onClick={() => (menuOpen ? close() : show('menu'))}>⋯</button>
-      </div>
-
-      <Collapse open={menuOpen}>
-        <ActionsMenu topic={topic}
+        <ActionsMenu topic={topic} canLog={topic.lastReviewed <= yesterday}
           onRename={() => show('rename')}
           onNotes={() => show('notes')}
           onPastReviews={() => app.setPastReviewsOf(topic.id)}
+          onLog={() => show(logDay ? 'review' : 'log')}
           onChangeDate={() => show('date')}
           onRestart={() => change(() => topics.restart(topic.id))}
           onDelete={() => change(() => topics.remove(topic.id))} />
+      </div>
+
+      <Collapse open={open('log')}>
+        <LogPanel topic={topic} today={today} app={app} day={pastDay ?? yesterday} onDay={setPastDay} onCancel={close} />
       </Collapse>
       <Collapse open={open('date')}>
         <DateEditor min={today} initial={topic.due} onCancel={close}

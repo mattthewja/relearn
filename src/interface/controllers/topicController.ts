@@ -1,6 +1,8 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
-import type { CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, TopicListDto } from '../../application/dto';
+import type {
+  CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, TopicDto, TopicListDto,
+} from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
 import type { DeleteRecall } from '../../application/usecases/deleteRecall';
@@ -127,6 +129,12 @@ export class TopicController {
   /** The topics a review done on `day` can be logged for, and why the others can't be chosen. */
   loggable(day: string, query = ''): LoggableTopicsDto {
     return this.useCases.loggable.execute({ day: dateFrom(day, 'day'), query });
+  }
+
+  /** One topic, with what each rating would give from a review done on `day`. Null if none can be logged then. */
+  loggableTopic(id: string, day: string): TopicDto | null {
+    const { list } = this.useCases.loggable.execute({ day: dateFrom(day, 'day'), id });
+    return list.due[0] ?? list.later[0] ?? null;
   }
 
   /** Record a review done on `day`, today or earlier. */
