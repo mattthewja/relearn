@@ -13,6 +13,7 @@ import type { RenameTopic } from '../../application/usecases/renameTopic';
 import type { RestartTopic } from '../../application/usecases/restartTopic';
 import type { ReviewTopic } from '../../application/usecases/reviewTopic';
 import type { SetNextDate } from '../../application/usecases/setNextDate';
+import type { SetReviewNote } from '../../application/usecases/setReviewNote';
 import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
 import type { UndoLastChange } from '../../application/usecases/undoLastChange';
 import { DomainError } from '../../domain/errors';
@@ -28,6 +29,7 @@ export interface TopicUseCases {
   readonly review: ReviewTopic;
   readonly pastReviews: GetPastReviews;
   readonly deleteRecall: DeleteRecall;
+  readonly setReviewNote: SetReviewNote;
   readonly setNextDate: SetNextDate;
   readonly restart: RestartTopic;
   readonly rename: RenameTopic;
@@ -81,10 +83,10 @@ export class TopicController {
     return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date') }));
   }
 
-  /** `recall` is what the user wrote from memory; it is saved with the review. */
-  review(id: string, rating: string, recall: string): Promise<ChangeDto> {
+  /** What the user wrote is saved with the review: `recall` from memory, `note` on what to work on. */
+  review(id: string, rating: string, text: { recall: string; note: string }): Promise<ChangeDto> {
     if (!RATINGS.includes(rating as Rating)) throw new UserFacingError(`Unknown rating: ${rating}`);
-    return run(() => this.useCases.review.execute({ id, rating: rating as Rating, recall }));
+    return run(() => this.useCases.review.execute({ id, rating: rating as Rating, text }));
   }
 
   pastReviews(id: string): PastReviewsDto {
@@ -94,6 +96,11 @@ export class TopicController {
   /** Delete what was written in one review. `index` comes from `pastReviews`. */
   deleteRecall(id: string, index: number): Promise<ChangeDto> {
     return run(() => this.useCases.deleteRecall.execute({ id, index }));
+  }
+
+  /** Set the note on one past review; empty removes it. `index` comes from `pastReviews`. */
+  setReviewNote(id: string, index: number, note: string): Promise<ChangeDto> {
+    return run(() => this.useCases.setReviewNote.execute({ id, index, note }));
   }
 
   setNextDate(id: string, date: string): Promise<ChangeDto> {

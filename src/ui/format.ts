@@ -73,12 +73,14 @@ export function describeChange(change: ChangeDto, today: string): string {
     case 'notes-saved': return `Notes saved for “${change.name}”.`;
     case 'notes-removed': return `Notes removed from “${change.name}”.`;
     case 'recall-deleted': return `Deleted what you wrote about “${change.name}”.`;
+    case 'review-note-saved': return `Note saved for “${change.name}”.`;
+    case 'review-note-removed': return `Note removed from “${change.name}”.`;
     case 'deleted': return `Deleted “${change.name}”.`;
     case 'imported':
       return change.mode === 'replace'
         ? `Your topics were replaced with ${countTopics(change.count)}.`
         : `Added ${countTopics(change.count)}.`;
-    case 'undone': return change.reopened ? 'Undone. What you wrote is back in the review.' : 'Undone.';
+    case 'undone': return change.review?.recall || change.review?.note ? 'Undone. What you wrote is back in the review.' : 'Undone.';
   }
 }
 

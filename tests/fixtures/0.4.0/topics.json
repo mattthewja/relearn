@@ -8,7 +8,7 @@
     "history": [
       { "date": "2027-01-16", "result": "studied" },
       { "date": "2027-01-17", "result": "good", "recall": "Glycolysis: glucose → 2 pyruvate\n  net 2 ATP" },
-      { "date": "2027-01-20", "result": "hard" }
+      { "date": "2027-01-20", "result": "hard", "note": "Where the 2 ATP come from" }
     ],
     "notes": "Ch. 9\nKrebs cycle"
   },

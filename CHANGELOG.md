@@ -10,6 +10,9 @@ Notable changes to Relearn are recorded here. The format follows
 - What you write in a review is now saved with it. **Past reviews**, in a
   topic's ⋯ menu, lists every review with its date, rating and text, newest
   first. You can delete the text from any of them.
+- After **Hard** or **Forgot**, you can note what to work on. It shows on the
+  topic until its next review. Press Enter to skip it. Notes can be added,
+  changed and removed later in **Past reviews**.
 - While reviewing, **Check my notes** also shows what you wrote last time, to
   compare. It stays hidden until you ask.
 

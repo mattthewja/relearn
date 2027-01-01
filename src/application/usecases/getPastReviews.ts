@@ -10,7 +10,7 @@ export class GetPastReviews {
   execute(id: TopicId): PastReviewsDto {
     const topic = this.workspace.find(id);
     const entries = (topic.history ?? [])
-      .map(({ date, result, recall }, index) => ({ index, date, result, recall: recall ?? null }))
+      .map(({ date, result, recall, note }, index) => ({ index, date, result, recall: recall ?? null, note: note ?? null }))
       .reverse();
     return { topicId: topic.id, name: topic.name, today: this.clock.today(), entries };
   }

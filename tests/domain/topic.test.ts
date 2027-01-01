@@ -3,7 +3,7 @@ import { DomainError } from '../../src/domain/errors';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import { dueFor, LAST_STAGE } from '../../src/domain/schedule';
 import {
-  createTopic, isEarlyReview, lastRecall, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes,
+  createTopic, currentNote, isEarlyReview, lastRecall, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, setReviewNote,
   validateTopics, type Topic,
 } from '../../src/domain/topic';
 
@@ -173,7 +173,7 @@ describe('history', () => {
 });
 
 describe('what was written in a review', () => {
-  const written = (text: string) => reviewTopic(topic(), 'good', d('2027-01-13'), text);
+  const written = (recall: string) => reviewTopic(topic(), 'good', d('2027-01-13'), { recall });
 
   test('is kept with the review, trimmed, and left out when empty', () => {
     expect(written(' Krebs\n  ATP \n').history).toEqual([{ date: '2027-01-13', result: 'good', recall: 'Krebs\n  ATP' }]);
@@ -187,17 +187,49 @@ describe('what was written in a review', () => {
 
   test('lastRecall is the newest text, skipping later reviews without any', () => {
     expect(lastRecall(topic())).toBeNull();
-    const t = reviewTopic(reviewTopic(written('first'), 'hard', d('2027-01-16'), 'second'), 'good', d('2027-01-19'));
+    const t = reviewTopic(reviewTopic(written('first'), 'hard', d('2027-01-16'), { recall: 'second' }), 'good', d('2027-01-19'));
     expect(lastRecall(t)).toEqual({ date: '2027-01-16', text: 'second' });
   });
 
   test('removing it changes only that text', () => {
-    const t = reviewTopic(written('first'), 'hard', d('2027-01-16'), 'second');
+    const t = reviewTopic(written('first'), 'hard', d('2027-01-16'), { recall: 'second' });
     const after = removeRecall(t, 0);
     expect(after).toEqual({ ...t, history: [{ date: '2027-01-13', result: 'good' }, t.history![1]] });
     expect(t.history?.[0]?.recall).toBe('first');
     expect(() => removeRecall(after, 0)).toThrow(/no text/);
     expect(() => removeRecall(t, 9)).toThrow(/no text/);
+  });
+});
+
+describe('the note on what to work on', () => {
+  const hard = (note: string) => reviewTopic(topic(), 'hard', d('2027-01-13'), { recall: 'ATP', note });
+
+  test('is kept with the review, trimmed, and left out when empty', () => {
+    expect(hard(' the Krebs cycle ').history).toEqual([{ date: '2027-01-13', result: 'hard', recall: 'ATP', note: 'the Krebs cycle' }]);
+    expect(hard('  ').history).toEqual([{ date: '2027-01-13', result: 'hard', recall: 'ATP' }]);
+    expect(hard('x'.repeat(500)).history?.[0]?.note).toHaveLength(500);
+    expect(() => hard('x'.repeat(501))).toThrow(/note can be at most 500 characters. It has 501/);
+  });
+
+  test('applies until the next review, and through a restart', () => {
+    const t = hard('the Krebs cycle');
+    expect(currentNote(topic())).toBeNull();
+    expect(currentNote(t)).toBe('the Krebs cycle');
+    expect(currentNote(restartTopic(t, d('2027-01-14')))).toBe('the Krebs cycle');
+    const next = reviewTopic(t, 'good', d('2027-01-16'));
+    expect(currentNote(next)).toBeNull();
+    expect(next.history?.[0]?.note).toBe('the Krebs cycle');
+  });
+
+  test('can be added, changed and removed later, changing nothing else', () => {
+    const t = hard('');
+    const added = setReviewNote(t, 0, ' order of steps ');
+    expect(added).toEqual({ ...t, history: [{ ...t.history![0], note: 'order of steps' }] });
+    expect(setReviewNote(added, 0, 'why').history?.[0]?.note).toBe('why');
+    expect(setReviewNote(added, 0, ' ')).toEqual(t);
+    expect(() => setReviewNote(t, 0, 'x'.repeat(501))).toThrow(/500/);
+    expect(() => setReviewNote(t, 1, 'x')).toThrow(/no review/);
+    expect(() => setReviewNote(restartTopic(t, d('2027-01-14')), 1, 'x')).toThrow(/no review/);
   });
 });
 
@@ -217,5 +249,6 @@ describe('validateTopics', () => {
     expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'okay' }] }])).toThrow(/history/);
     expect(() => validateTopics([{ ...topic(), history: {} }])).toThrow(/history/);
     expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'good', recall: 5 }] }])).toThrow(/history/);
+    expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'good', note: 5 }] }])).toThrow(/history/);
   });
 });

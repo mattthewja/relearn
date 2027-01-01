@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
-import { withDraft, withRestoredDraft, type Drafts } from '../drafts';
+import {
+  draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type NoteEdits,
+} from '../drafts';
 import { describeChange } from '../format';
 
 export interface Toast {
@@ -33,6 +35,7 @@ export function useRelearn(container: Container) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [panel, setPanel] = useState<OpenPanel>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
+  const [noteEdits, setNoteEdits] = useState<NoteEdits>({});
   /** The topic whose past reviews are open. */
   const [pastReviewsOf, setPastReviewsOf] = useState<string | null>(null);
   const queryRef = useRef(query);
@@ -98,21 +101,30 @@ export function useRelearn(container: Container) {
     }
   }, [topics, showToast]);
 
-  const setDraft = useCallback((id: string, text: string) => setDrafts((all) => withDraft(all, id, text)), []);
+  const setDraft = useCallback((id: string, part: Partial<Draft>) => setDrafts((all) => withDraft(all, id, part)), []);
+
+  /** Keep what is being typed in a past review's note; null closes its editor. */
+  const setNoteEdit = useCallback((id: string, index: number, text: string | null) => {
+    setNoteEdits((all) => withNoteEdit(all, noteEditKey(id, index), text));
+  }, []);
 
   /** Rate a review. What was written stays if saving fails. */
   const rate = useCallback(async (id: string, rating: string) => {
-    const saved = await change(() => topics.review(id, rating, draftsRef.current[id] ?? ''));
-    if (saved) setDraft(id, '');
+    const saved = await change(() => topics.review(id, rating, draftOf(draftsRef.current, id)));
+    if (saved) setDraft(id, EMPTY_DRAFT);
     return saved;
   }, [change, topics, setDraft]);
 
   const undo = useCallback((options?: { inPlace?: boolean }) => change(async () => {
     const result = await topics.undo();
-    const reopened = result?.kind === 'undone' ? result.reopened : null;
-    if (reopened) setDrafts((all) => withRestoredDraft(all, reopened.topicId, reopened.recall));
+    const review = result?.kind === 'undone' ? result.review : null;
+    if (review) {
+      setDrafts((all) => withRestoredDraft(all, review.topicId, review));
+      // The review is gone, so its note can't be edited any more.
+      setNoteEdit(review.topicId, topics.pastReviews(review.topicId).entries.length, null);
+    }
     return result;
-  }, options), [change, topics]);
+  }, options), [change, topics, setNoteEdit]);
 
   /** Read the settings again: some, like opening at sign-in, can change outside Relearn. */
   const refreshSettings = useCallback(() => {
@@ -159,8 +171,8 @@ export function useRelearn(container: Container) {
   }, [theme]);
 
   return {
-    status, list, settings, about, toast, panel, query, drafts, pastReviewsOf,
-    setQuery, setPanel, setDraft, setPastReviewsOf, change, rate, undo, refreshSettings,
+    status, list, settings, about, toast, panel, query, drafts, noteEdits, pastReviewsOf,
+    setQuery, setPanel, setDraft, setNoteEdit, setPastReviewsOf, change, rate, undo, refreshSettings,
     setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),

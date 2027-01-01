@@ -233,6 +233,8 @@ input[type="time"] {
 .past-reviews { list-style: none; margin: 0; padding: 0; }
 .past-reviews li { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
 .past-reviews li:first-child { border-top: 0; }
-.past-reviews .entry-row { min-height: 32px; }
+.past-reviews .entry-row { min-height: 32px; flex-wrap: wrap; }
 .past-reviews .past-result { font-weight: 600; }
-.past-reviews .link { margin-left: auto; }
+.past-actions { margin-left: auto; }
+.past-note { font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.topic-notes.work-on { color: var(--text); }

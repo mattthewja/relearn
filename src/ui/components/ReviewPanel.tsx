@@ -1,55 +1,64 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { TopicDto } from '../../application/dto';
-import { daysFrom, relativeDays, shortDate, stepWait } from '../format';
+import type { Draft } from '../drafts';
+import { daysFrom, KIND_LABELS, relativeDays, shortDate, stepWait } from '../format';
 
-const RATINGS = [
-  { rating: 'forgot', label: 'Forgot' },
-  { rating: 'hard', label: 'Hard' },
-  { rating: 'good', label: 'Good' },
-] as const;
+const RATINGS = ['forgot', 'hard', 'good'] as const;
+type Rating = (typeof RATINGS)[number];
+
+const NOTE_QUESTIONS = { hard: 'What should you work on?', forgot: 'What did you miss?' } as const;
 
 interface Props {
   topic: TopicDto;
   today: string;
   /** What the user has written so far. It is kept when the panel closes. */
-  draft: string;
-  onDraft: (text: string) => void;
-  onRate: (rating: 'forgot' | 'hard' | 'good') => void;
+  draft: Draft;
+  onDraft: (part: Partial<Draft>) => void;
+  onRate: (rating: Rating) => void;
   onCancel: () => void;
 }
 
 export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: Props) {
   // Hidden until asked for: seeing it first would turn recalling into reading.
   const [checking, setChecking] = useState(false);
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
+  const noteId = useId();
 
+  // Start in the box being filled in. After going back from the note, start on the rating chosen before.
+  const wasChosen = useRef<Draft['rating']>(null);
   useEffect(() => {
-    const box = ref.current;
-    box?.focus();
-    box?.setSelectionRange(box.value.length, box.value.length); // continue a draft at its end
-  }, []);
+    const back = draft.rating === null ? wasChosen.current : null;
+    wasChosen.current = draft.rating;
+    const target = panelRef.current?.querySelector<HTMLElement>(
+      back ? `[data-rating="${back}"]` : draft.rating ? '[data-box="note"]' : '[data-box="recall"]',
+    );
+    target?.focus();
+    // Continue a draft at its end.
+    if (target instanceof HTMLTextAreaElement) target.setSelectionRange(target.value.length, target.value.length);
+  }, [draft.rating]);
 
-  const outcome = (rating: 'forgot' | 'hard' | 'good') => {
+  const outcome = (rating: Rating) => {
     const due = topic.ratingOutcomes?.[rating] ?? null;
     return due === null ? 'pick a date' : `due ${relativeDays(daysFrom(today, due))}`;
   };
 
   const wait = stepWait(topic);
+  const { rating: chosen } = draft;
 
   return (
-    <div className="panel review">
+    <div className="panel review" ref={panelRef}>
       <label className="label" htmlFor={id}>What do you remember? (Saved with this review)</label>
-      <textarea id={id} ref={ref} rows={4} value={draft} onChange={(e) => onDraft(e.target.value)}
+      <textarea id={id} data-box="recall" rows={4} value={draft.recall} onChange={(e) => onDraft({ recall: e.target.value })}
         placeholder="Write down everything you remember, before you look anything up." />
 
       {!topic.notes && (
         <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
       )}
-      {(topic.notes || topic.lastRecall) && !checking && (
+      {(topic.notes || topic.lastRecall || topic.workOn) && !checking && (
         <button type="button" className="self-start" onClick={() => setChecking(true)}>
-          {topic.notes ? 'Check my notes' : 'Compare with last time'}
+          {topic.notes ? 'Check my notes' : topic.lastRecall ? 'Compare with last time' : 'Show what to work on'}
         </button>
       )}
       <AnimatePresence>
@@ -57,6 +66,12 @@ export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: 
           <motion.div key="notes" className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
             <span className="label">Your notes</span>
             <div>{topic.notes}</div>
+          </motion.div>
+        )}
+        {topic.workOn && checking && (
+          <motion.div key="work-on" className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="label">What to work on</span>
+            <div>{topic.workOn}</div>
           </motion.div>
         )}
         {topic.lastRecall && checking && (
@@ -67,18 +82,40 @@ export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: 
         )}
       </AnimatePresence>
 
-      <div className="label">How did it go?</div>
-      {topic.reviewIsEarly && wait && <p className="hint">This review is early, so Good keeps the {wait} wait.</p>}
-      <div className="ratings">
-        {RATINGS.map(({ rating, label }) => (
-          <motion.button key={rating} type="button" className={rating === 'good' ? 'primary' : ''}
-            whileTap={{ scale: 0.96 }} onClick={() => onRate(rating)}>
-            <span className="rating-name">{label}</span>
-            <span className="rating-next">{outcome(rating)}</span>
-          </motion.button>
-        ))}
-        <button type="button" className="link" onClick={onCancel}>Cancel</button>
-      </div>
+      {chosen ? (
+        <>
+          <label className="label" htmlFor={noteId}>{NOTE_QUESTIONS[chosen]} (Optional)</label>
+          <textarea id={noteId} data-box="note" rows={2} value={draft.note} onChange={(e) => onDraft({ note: e.target.value })}
+            onKeyDown={(e) => {
+              // Enter saves, so skipping the note takes one key. Ignored while held down from choosing the rating.
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              if (!e.repeat) onRate(chosen);
+            }} />
+          <div className="ratings">
+            <motion.button type="button" className="primary" whileTap={{ scale: 0.96 }} onClick={() => onRate(chosen)}>
+              <span className="rating-name">Save as {KIND_LABELS[chosen]}</span>
+              <span className="rating-next">{outcome(chosen)}</span>
+            </motion.button>
+            <button type="button" className="link" onClick={() => onDraft({ rating: null })}>Back</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="label">How did it go?</div>
+          {topic.reviewIsEarly && wait && <p className="hint">This review is early, so Good keeps the {wait} wait.</p>}
+          <div className="ratings">
+            {RATINGS.map((rating) => (
+              <motion.button key={rating} type="button" data-rating={rating} className={rating === 'good' ? 'primary' : ''}
+                whileTap={{ scale: 0.96 }} onClick={() => (rating === 'good' ? onRate(rating) : onDraft({ rating }))}>
+                <span className="rating-name">{KIND_LABELS[rating]}</span>
+                <span className="rating-next">{outcome(rating)}</span>
+              </motion.button>
+            ))}
+            <button type="button" className="link" onClick={onCancel}>Cancel</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
