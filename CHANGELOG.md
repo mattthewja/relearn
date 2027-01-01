@@ -3,6 +3,19 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Scroll between months in the calendar, so the end of one month and the start
+  of the next can be seen together. The empty cells at a month's edges show the
+  neighboring month's dates, faded; click one to go to that day.
+
+### Changed
+
+- Changing the month in the calendar keeps the day you picked. **Today** goes
+  back to today.
+
 ## 0.4.0 - 2026-12-31
 
 ### Added

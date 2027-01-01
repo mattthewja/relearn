@@ -51,7 +51,11 @@ Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 deleted, and its note added, changed or removed; its rating and the schedule
 stay. Closing the dialog keeps a note being typed.
 
-Calendar (Lists / Calendar switch in the header): a month grid. Past days show
+Calendar (Lists / Calendar switch in the header): month grids one below the
+other, in an area that scrolls (`CalendarMonths`). Only the months in view are
+drawn, from positions worked out in `src/ui/months.ts`, so a month's height must
+stay predictable. Scrolling and the arrows never change the picked day; Today
+does. Cells outside a month show faded dates without dots. Past days show
 what was done, from each topic's `history`: Good green, Hard amber, Forgot
 red, Studied (added or restarted) blue. Reviews waiting show as rings on
 their due date, or on today when late. Topics waiting for a picked date are

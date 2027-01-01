@@ -192,17 +192,37 @@ input[type="time"], select {
 
 /* Calendar */
 .calendar { margin-top: 8px; }
-.calendar-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-.calendar-nav h2 { margin: 0 4px; min-width: 9.5em; text-align: center; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--text); }
-.calendar-nav .link { font-size: 1.2rem; line-height: 1; padding: 4px 10px; }
-.calendar-nav .today-link { font-size: 0.9rem; margin-left: auto; }
-.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.weekday { font-size: 0.75rem; color: var(--muted); text-align: center; padding-bottom: 2px; }
-.day {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  min-height: 58px; padding: 6px; border-radius: 8px;
-  background: var(--card); border: 1px solid var(--line); text-align: left;
+.months { position: relative; }
+/* The arrows lie over the top month's header, either side of its name. */
+.months-nav { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: center; height: 32px; pointer-events: none; }
+.months-nav .link { pointer-events: auto; width: 32px; padding: 4px 0; font-size: 1.2rem; line-height: 1; }
+.months-nav .today-link { width: auto; padding: 4px 10px; font-size: 0.9rem; margin-left: auto; }
+.months-nav-title { width: 160px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Shorter in small windows, so the page can still be scrolled beside it. Room at the sides for focus outlines. */
+.months-scroll {
+  height: clamp(240px, 52vh, 430px); overflow: hidden auto; scrollbar-width: none;
+  margin: 0 -5px; padding: 0 5px; scroll-padding: calc(var(--month-header) + 5px) 0 5px;
 }
+.months-scroll:focus { outline: none; }
+.months-track { position: relative; }
+.month { position: absolute; left: 0; right: 0; padding-bottom: var(--month-gap); }
+.month-header { position: sticky; top: 0; z-index: 1; height: var(--month-header); background: var(--bg); }
+.month-header h2 {
+  margin: 0 0 0 32px; width: 160px; height: 32px; line-height: 32px; text-align: center; white-space: nowrap;
+  font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--text);
+}
+.month-weekdays, .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 4px; }
+.month-days { grid-auto-rows: var(--month-row); }
+.weekday { font-size: 0.75rem; color: var(--muted); text-align: center; }
+.day, .edge-day { height: calc(var(--month-row) - 4px); padding: 6px; border-radius: 8px; text-align: left; }
+.day {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line);
+}
+/* Days of the month before or after: no box and no dots, only a faded number. */
+.edge-day { display: flex; border: 1px solid transparent; color: var(--muted); font-size: 0.85rem; line-height: 1.4; opacity: 0.7; }
+.edge-day:hover { border-color: var(--line); opacity: 1; }
 .day.today .day-number { background: var(--accent); color: var(--accent-text); border-radius: 999px; padding: 0 6px; font-weight: 600; }
 .day.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -214,7 +234,21 @@ input[type="time"], select {
 .dot.forgot { background: var(--forgot); }
 .dot.studied { background: var(--studied); }
 .dot.due { border: 2px solid var(--accent); width: 8px; height: 8px; box-sizing: border-box; }
-.more { font-size: 0.7rem; color: var(--muted); }
+.more { font-size: 0.7rem; line-height: 8px; color: var(--muted); }
+/* Narrow days: smaller dots, so four fit in one row and the count below them isn't cut off. */
+@media (max-width: 480px) {
+  .day, .edge-day { padding: 6px 4px; }
+  .day .dots { gap: 4px 2px; }
+  .day .dot { width: 6px; height: 6px; }
+  .day .dot.due { border-width: 1.5px; }
+}
+/* Narrow days: smaller dots, so four fit in one row and the count below them isn't cut off. */
+@media (max-width: 480px) {
+  .day, .edge-day { padding: 6px 4px; }
+  .day .dots { gap: 4px 2px; }
+  .day .dot { width: 6px; height: 6px; }
+  .day .dot.due { border-width: 1.5px; }
+}
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 0.8rem; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .day-detail { margin-top: 20px; }
