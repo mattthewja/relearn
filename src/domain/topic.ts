@@ -122,6 +122,28 @@ export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text
   );
 }
 
+/** Why a review on an earlier day can't be logged. */
+export type LogProblem = 'done-since' | 'needs-date';
+
+/** A review can't be logged before the topic's latest study or review, or while the user has to pick its next date. */
+export function logProblem(topic: Topic, day: LocalDate): LogProblem | null {
+  if (day < topic.last) return 'done-since';
+  return topic.due === null ? 'needs-date' : null;
+}
+
+/**
+ * Record a review done on `day`, today or earlier. The same rules as a review
+ * made on that day, so the next date counts from it and may have passed
+ * already. There is no recall text: that only works at the time.
+ */
+export function logReview(topic: Topic, rating: Rating, day: LocalDate, today: LocalDate, note?: string): Topic {
+  if (day > today) throw new DomainError('The review day cannot be in the future.');
+  const problem = logProblem(topic, day);
+  if (problem === 'done-since') throw new DomainError('This topic was studied or reviewed after that day.');
+  if (problem === 'needs-date') throw new DomainError('Pick the next date of this topic first.');
+  return reviewTopic(topic, rating, day, note === undefined ? {} : { note });
+}
+
 function cleanText(text: string | undefined, what: string, max: number): string {
   const trimmed = text?.trim() ?? '';
   if (trimmed.length > max) throw new DomainError(`${what} can be at most ${max} characters. It has ${trimmed.length} now.`);

@@ -1,14 +1,16 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
-import type { CalendarMonthDto, ChangeDto, LoadResultDto, PastReviewsDto, TopicListDto } from '../../application/dto';
+import type { CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, TopicListDto } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
 import type { DeleteRecall } from '../../application/usecases/deleteRecall';
 import type { GetCalendarMonth } from '../../application/usecases/getCalendarMonth';
 import type { GetPastReviews } from '../../application/usecases/getPastReviews';
 import type { DeleteTopic } from '../../application/usecases/deleteTopic';
+import type { ListLoggableTopics } from '../../application/usecases/listLoggableTopics';
 import type { ListTopics } from '../../application/usecases/listTopics';
 import type { LoadTopics } from '../../application/usecases/loadTopics';
+import type { LogPastReview } from '../../application/usecases/logPastReview';
 import type { RenameTopic } from '../../application/usecases/renameTopic';
 import type { RestartTopic } from '../../application/usecases/restartTopic';
 import type { ReviewTopic } from '../../application/usecases/reviewTopic';
@@ -27,6 +29,8 @@ export interface TopicUseCases {
   readonly calendar: GetCalendarMonth;
   readonly add: AddTopic;
   readonly review: ReviewTopic;
+  readonly loggable: ListLoggableTopics;
+  readonly logReview: LogPastReview;
   readonly pastReviews: GetPastReviews;
   readonly deleteRecall: DeleteRecall;
   readonly setReviewNote: SetReviewNote;
@@ -41,6 +45,11 @@ export interface TopicUseCases {
 function dateFrom(text: string, what: string) {
   if (!isLocalDate(text)) throw new UserFacingError(`Choose a valid ${what}.`);
   return text;
+}
+
+function ratingFrom(text: string) {
+  if (!RATINGS.includes(text as Rating)) throw new UserFacingError(`Unknown rating: ${text}`);
+  return text as Rating;
 }
 
 /** Domain messages are written for people; anything else is wrapped. */
@@ -85,8 +94,17 @@ export class TopicController {
 
   /** What the user wrote is saved with the review: `recall` from memory, `note` on what to work on. */
   review(id: string, rating: string, text: { recall: string; note: string }): Promise<ChangeDto> {
-    if (!RATINGS.includes(rating as Rating)) throw new UserFacingError(`Unknown rating: ${rating}`);
-    return run(() => this.useCases.review.execute({ id, rating: rating as Rating, text }));
+    return run(() => this.useCases.review.execute({ id, rating: ratingFrom(rating), text }));
+  }
+
+  /** The topics a review done on `day` can be logged for, and why the others can't be chosen. */
+  loggable(day: string, query = ''): LoggableTopicsDto {
+    return this.useCases.loggable.execute({ day: dateFrom(day, 'day'), query });
+  }
+
+  /** Record a review done on `day`, today or earlier. */
+  logReview(id: string, rating: string, day: string, note: string): Promise<ChangeDto> {
+    return run(() => this.useCases.logReview.execute({ id, rating: ratingFrom(rating), day: dateFrom(day, 'day'), note }));
   }
 
   pastReviews(id: string): PastReviewsDto {

@@ -3,7 +3,7 @@ import { DomainError } from '../../src/domain/errors';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import { dueFor, LAST_STAGE } from '../../src/domain/schedule';
 import {
-  createTopic, currentNote, isEarlyReview, lastRecall, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, setReviewNote,
+  createTopic, currentNote, isEarlyReview, lastRecall, logProblem, logReview, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, setReviewNote,
   validateTopics, type Topic,
 } from '../../src/domain/topic';
 
@@ -110,6 +110,42 @@ describe('reviewTopic', () => {
     renameTopic(t, 'B');
     setNotes(t, 'x');
     expect(t).toEqual(copy);
+  });
+});
+
+describe('logReview', () => {
+  const today = d('2027-01-20');
+
+  test('counts from the day of the review, whenever it is recorded', () => {
+    // Studied Sunday, due Monday; reviewed Monday: due Thursday.
+    const studied = createTopic('t1', 'A', d('2027-01-10'), d('2027-01-10'));
+    for (const recorded of ['2027-01-11', '2027-01-13', '2027-03-01']) {
+      const t = logReview(studied, 'good', d('2027-01-11'), d(recorded));
+      expect([t.stage, t.last, t.due]).toEqual([1, '2027-01-11', '2027-01-14']);
+    }
+  });
+
+  test('an early one repeats the step, and the next date can have passed', () => {
+    const t = logReview(topic(), 'good', d('2027-01-12'), today);
+    expect([t.stage, t.due, sectionOf(t, today)]).toEqual([1, '2027-01-15', 'due']);
+  });
+
+  test('keeps the note, as the latest review', () => {
+    const t = logReview(topic(), 'hard', d('2027-01-13'), today, ' ATP ');
+    expect(t.history).toEqual([{ date: '2027-01-13', result: 'hard', note: 'ATP' }]);
+    expect(currentNote(t)).toBe('ATP');
+  });
+
+  test('is allowed on the day of the latest study or review, and today, but not before or later', () => {
+    expect(logReview(topic(), 'hard', d('2027-01-10'), today).last).toBe('2027-01-10');
+    expect(logReview(topic(), 'hard', today, today).last).toBe(today);
+    expect(logProblem(topic(), d('2027-01-09'))).toBe('done-since');
+    expect(() => logReview(topic(), 'good', d('2027-01-09'), today)).toThrow(/after that day/);
+    expect(() => logReview(topic(), 'good', d('2027-01-21'), today)).toThrow(/future/);
+  });
+
+  test('is refused while the next date has to be picked', () => {
+    expect(() => logReview(topic({ stage: 4, due: null }), 'good', d('2027-01-13'), today)).toThrow(/next date/);
   });
 });
 

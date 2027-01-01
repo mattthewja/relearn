@@ -74,6 +74,7 @@ export function describeChange(change: ChangeDto, today: string): string {
       return `Added “${change.name}”. Due ${change.due <= today ? 'now' : when(change.due)}.`;
     case 'reviewed':
       if (change.due === null) return `“${change.name}” reviewed. Pick the next date.`;
+      if (change.due <= today) return `“${change.name}” is due now.`; // logged on an earlier day
       if (change.rating === 'forgot') return `“${change.name}” starts over. Due ${when(change.due)}.`;
       return `“${change.name}” is next due ${when(change.due)}.`;
     case 'date-set': return `“${change.name}” is next due ${shortDate(change.due, today)}.`;

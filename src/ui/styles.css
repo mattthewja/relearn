@@ -257,7 +257,13 @@ input[type="time"], select {
 .day-add { display: flex; gap: 8px; }
 .day-add input { flex: 1; min-width: 0; }
 .day-detail section h2 { margin-top: 20px; }
-.day-detail > .hint, .review-early { margin-top: 16px; }
+.day-detail > .hint, .more-topics { margin-top: 16px; }
+.more-topics > div { margin: 0 -5px; padding: 0 5px 3px; } /* room for focus outlines */
+.unavailable { margin-top: 16px; font-size: 0.9rem; color: var(--muted); }
+.unavailable summary { cursor: pointer; }
+.unavailable ul { margin: 6px 0 0; padding-left: 18px; }
+.unavailable li { margin: 4px 0; overflow-wrap: anywhere; }
+.unavailable strong { font-weight: 600; color: var(--text); }
 .topic-done { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 0.85rem; }
 .topic-done > span { display: flex; align-items: center; gap: 6px; }
 .entry-row { display: flex; align-items: center; gap: 8px; }

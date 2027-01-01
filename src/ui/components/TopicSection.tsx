@@ -13,9 +13,11 @@ interface Props {
   emptyText?: string;
   /** What was done on the day being looked at, by topic id. */
   doneThatDay?: DoneByTopic;
+  /** Reviews are logged on this day instead of made now. */
+  logDay?: string;
 }
 
-export function TopicSection({ title, topics, today, app, emptyText, doneThatDay }: Props) {
+export function TopicSection({ title, topics, today, app, emptyText, doneThatDay, logDay }: Props) {
   if (topics.length === 0 && !emptyText) return null;
   return (
     <section>
@@ -23,7 +25,9 @@ export function TopicSection({ title, topics, today, app, emptyText, doneThatDay
       {topics.length === 0 && <p className="empty">{emptyText}</p>}
       <ul className="topics">
         <AnimatePresence initial={false} mode="popLayout">
-          {topics.map((t) => <TopicCard key={t.id} topic={t} today={today} app={app} done={doneThatDay?.get(t.id) ?? []} />)}
+          {topics.map((t) => (
+            <TopicCard key={t.id} topic={t} today={today} app={app} done={doneThatDay?.get(t.id) ?? []} {...(logDay ? { logDay } : {})} />
+          ))}
         </AnimatePresence>
       </ul>
     </section>

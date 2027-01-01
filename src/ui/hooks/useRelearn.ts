@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
 import {
-  draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type NoteEdits,
+  draftKey, draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type NoteEdits,
 } from '../drafts';
 import { describeChange } from '../format';
 
@@ -18,9 +18,12 @@ export type LoadStatus =
   | { readonly kind: 'ready' }
   | { readonly kind: 'unreadable'; readonly location: string; readonly reason: string };
 
-/** Which part of which card is open. Only one at a time. */
+/**
+ * Which part of which card is open. Only one at a time. logDay: the card is in
+ * the list for logging a review on that day, which can show a topic a second time.
+ */
 export type OpenPanel =
-  | { readonly id: string; readonly kind: 'menu' | 'review' | 'rename' | 'date' | 'notes' }
+  | { readonly id: string; readonly kind: 'menu' | 'review' | 'rename' | 'date' | 'notes'; readonly logDay?: string | undefined }
   | null;
 
 const TOAST_MS = 6000;
@@ -101,17 +104,20 @@ export function useRelearn(container: Container) {
     }
   }, [topics, showToast]);
 
-  const setDraft = useCallback((id: string, part: Partial<Draft>) => setDrafts((all) => withDraft(all, id, part)), []);
+  const setDraft = useCallback((key: string, part: Partial<Draft>) => setDrafts((all) => withDraft(all, key, part)), []);
 
   /** Keep what is being typed in a past review's note; null closes its editor. */
   const setNoteEdit = useCallback((id: string, index: number, text: string | null) => {
     setNoteEdits((all) => withNoteEdit(all, noteEditKey(id, index), text));
   }, []);
 
-  /** Rate a review. What was written stays if saving fails. */
-  const rate = useCallback(async (id: string, rating: string) => {
-    const saved = await change(() => topics.review(id, rating, draftOf(draftsRef.current, id)));
-    if (saved) setDraft(id, EMPTY_DRAFT);
+  /** Rate a review made now, or one done on `logDay`. What was written stays if saving fails. */
+  const rate = useCallback(async (id: string, rating: string, logDay?: string) => {
+    const key = draftKey(id, logDay);
+    const draft = draftOf(draftsRef.current, key);
+    const saved = await change(() => (logDay === undefined
+      ? topics.review(id, rating, draft) : topics.logReview(id, rating, logDay, draft.note)));
+    if (saved) setDraft(key, EMPTY_DRAFT);
     return saved;
   }, [change, topics, setDraft]);
 
@@ -119,7 +125,7 @@ export function useRelearn(container: Container) {
     const result = await topics.undo();
     const review = result?.kind === 'undone' ? result.review : null;
     if (review) {
-      setDrafts((all) => withRestoredDraft(all, review.topicId, review));
+      setDrafts((all) => withRestoredDraft(all, draftKey(review.topicId, review.loggedOn), review));
       // The review is gone, so its note can't be edited any more.
       setNoteEdit(review.topicId, topics.pastReviews(review.topicId).entries.length, null);
     }
