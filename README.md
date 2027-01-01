@@ -43,8 +43,8 @@ Relearn lives in the system tray. Closing the window keeps it running; use
 **Quit** in the tray menu to exit. It starts hidden when you sign in, and
 shows at most one notification a day, when something is due. Open
 **Preferences** at the top of the window to choose a light or dark theme,
-change the reminder time (by your computer's clock, 9:00 AM unless you change
-it) or turn reminders off, stop Relearn opening at sign-in, or back up your
+choose the day your calendar weeks start on, change the reminder time (by your
+computer's clock, 9:00 AM unless you change it) or turn reminders off, stop Relearn opening at sign-in, or back up your
 topics.
 
 ## Install

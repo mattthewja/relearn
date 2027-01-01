@@ -163,6 +163,11 @@ export function useRelearn(container: Container) {
     [saveSetting, settingsController],
   );
 
+  const setWeekStart = useCallback(
+    (day: number) => saveSetting(() => settingsController.setWeekStart(day)),
+    [saveSetting, settingsController],
+  );
+
   // The page's colours follow the theme through CSS `color-scheme`.
   const theme = settings?.theme ?? 'system';
   useEffect(() => {
@@ -173,7 +178,7 @@ export function useRelearn(container: Container) {
   return {
     status, list, settings, about, toast, panel, query, drafts, noteEdits, pastReviewsOf,
     setQuery, setPanel, setDraft, setNoteEdit, setPastReviewsOf, change, rate, undo, refreshSettings,
-    setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
+    setOpenAtLogin, setReminderTime, setRemindersOn, setTheme, setWeekStart,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
     topics, transfer,

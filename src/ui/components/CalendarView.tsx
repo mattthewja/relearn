@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { CalendarDayDto, CalendarEntryDto } from '../../application/dto';
-import { clockTime, KIND_LABELS, longDate } from '../format';
+import { clockTime, KIND_LABELS, longDate, weekdayName } from '../format';
 import type { Relearn } from '../hooks/useRelearn';
 import { Collapse } from './Collapse';
 import { TopicLists } from './TopicLists';
@@ -18,25 +18,8 @@ const MAX_DOTS = 4;
 interface Month { readonly year: number; readonly month: number }
 const monthOf = (date: string): Month => ({ year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) });
 
-/** The user's first day of the week (0 is Sunday), from the system's regional settings. */
-function firstDayOfWeek(): number {
-  try {
-    const locale = new Intl.Locale(navigator.language) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const info = locale.getWeekInfo?.() ?? locale.weekInfo;
-    if (info) return info.firstDay % 7;
-  } catch { /* fall through */ }
-  return 0;
-}
-
 const monthTitle = (year: number, month: number) =>
   new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-
-// Jan 3, 2027 is a Sunday: weekday names in the user's language.
-const weekdayName = (weekday: number) =>
-  new Date(2027, 0, 3 + weekday).toLocaleDateString(undefined, { weekday: 'short' });
 
 /** A month to pick a day from. The day filters the topic lists, which are the same as in Lists. */
 export function CalendarView({ app, today, canAdd }: Props) {
@@ -49,7 +32,7 @@ export function CalendarView({ app, today, canAdd }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
-  const firstDay = useRef(firstDayOfWeek()).current;
+  const firstDay = settings?.weekStartsOn ?? 1;
 
   const calendar = topics.calendar(shown.year, shown.month);
   const selectedDay = calendar.days.find((d) => d.date === selected) ?? calendar.days[0]!;
@@ -161,7 +144,7 @@ export function CalendarView({ app, today, canAdd }: Props) {
         aria-label={monthTitle(shown.year, shown.month)} onKeyDown={onGridKey}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
         {Array.from({ length: 7 }, (_, i) => (i + firstDay) % 7).map((weekday) => (
-          <div key={weekday} className="weekday" aria-hidden="true">{weekdayName(weekday)}</div>
+          <div key={weekday} className="weekday" aria-hidden="true">{weekdayName(weekday, 'short')}</div>
         ))}
         {Array.from({ length: blanks }, (_, i) => <div key={`blank-${i}`} className="blank" aria-hidden="true" />)}
         {calendar.days.map((day) => (

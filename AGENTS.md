@@ -72,7 +72,8 @@ reopens the window.
 Preferences (header button) opens a dialog over the screen (the shared
 `Dialog` component). Sections: Appearance (theme System / Light / Dark; the
 page follows it through CSS `color-scheme`, the window frame through the
-`WindowTheme` port), Reminders (on/off, time), Startup (open at sign-in),
+`WindowTheme` port), Calendar (the day the week starts on, default Monday,
+`weekStartsOn`: 0 is Sunday), Reminders (on/off, time), Startup (open at sign-in),
 Backup (export, import), About (version, license, data folder, open it). New
 settings go there as new sections, not into the main layout. Settings live in
 `settings.json` next to `topics.json`.

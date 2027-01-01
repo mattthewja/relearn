@@ -21,7 +21,7 @@ import { RestartTopic } from '../application/usecases/restartTopic';
 import { ReviewTopic } from '../application/usecases/reviewTopic';
 import { SetNextDate } from '../application/usecases/setNextDate';
 import {
-  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
+  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme, SetWeekStart,
 } from '../application/usecases/settingsUseCases';
 import { SetReviewNote } from '../application/usecases/setReviewNote';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
@@ -117,6 +117,7 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
     setReminderTime: new SetReminderTime(adapters.settings),
     setRemindersOn: new SetRemindersOn(adapters.settings),
     setTheme: new SetTheme(adapters.settings, adapters.windowTheme),
+    setWeekStart: new SetWeekStart(adapters.settings),
     about: new GetAbout(adapters.appInfo),
   });
 

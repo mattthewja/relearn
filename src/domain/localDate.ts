@@ -75,3 +75,10 @@ export function daysInMonth(year: number, month: number): number {
 export function dateFrom(year: number, month: number, day: number): LocalDate {
   return parseLocalDate(`${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`);
 }
+
+/** A day of the week: 0 is Sunday, 6 is Saturday, as `weekdayOf` returns. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export function isWeekday(value: unknown): value is Weekday {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 6;
+}

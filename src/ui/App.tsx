@@ -118,6 +118,7 @@ export function App({ container }: { container: Container }) {
       {settings && (
         <PreferencesDialog open={preferencesOpen} settings={settings} about={app.about}
           onThemeChange={app.setTheme}
+          onWeekStartChange={app.setWeekStart}
           onRemindersOnChange={app.setRemindersOn}
           onReminderTimeChange={app.setReminderTime}
           onShowDataFolder={() => void app.revealDataFile()}
