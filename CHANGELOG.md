@@ -3,26 +3,15 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
-
-### Added
-
-- **Log a past review** in each topic's ⋯ menu: choose the day you did it, then
-  rate it. You no longer have to find the day in the calendar first.
-
-### Changed
-
-- A topic's ⋯ menu opens over the page instead of inside the card, so nothing
-  moves. Opening it no longer closes a review or note you have open.
-
 ## 0.5.0 - 2027-01-01
 
 ### Added
 
 - Relearn suggests when to review next after the 1-month review: twice the last
   wait after Good, the same wait after Hard.
-- Log a review you did on an earlier day: select the day in the calendar, then
-  **Log a review**. The next date counts from that day.
+- Log a review you did on an earlier day: choose **Log a past review** in the
+  topic's ⋯ menu, or select the day in the calendar and then **Log a review**.
+  The next date counts from that day.
 - Scroll between months in the calendar, so the end of one month and the start
   of the next can be seen together. The empty cells at a month's edges show the
   neighboring month's dates, faded; click one to go to that day.
@@ -35,6 +24,8 @@ Notable changes to Relearn are recorded here. The format follows
   date, counted from their last review.
 - Changing the month in the calendar keeps the day you picked. **Today** goes
   back to today.
+- A topic's ⋯ menu opens over the page instead of inside the card, so nothing
+  moves. Opening it no longer closes a review or note you have open.
 
 ## 0.4.0 - 2026-12-31
 
