@@ -33,7 +33,7 @@ few key points. What you write in each review is saved on your computer, and
 so you can see what you keep forgetting. You can also rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
-Switch to **Calendar** at the top to see a month at a glance: each review
+Switch to **Calendar** at the top and scroll through the months: each review
 you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
 a topic you studied), and the reviews coming up. Select a day to see just its
 topics, with everything you can do in the lists, or to add a topic you studied

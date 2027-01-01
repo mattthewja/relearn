@@ -12,8 +12,11 @@ function toDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function longDate(iso: string): string {
-  return toDate(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+/** With the year, if `today` is given and is in another one. */
+export function longDate(iso: string, today = iso): string {
+  return toDate(iso).toLocaleDateString(undefined, {
+    weekday: 'long', month: 'long', day: 'numeric', ...(iso.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  });
 }
 
 /** A weekday's name in the user's language; 0 is Sunday. */

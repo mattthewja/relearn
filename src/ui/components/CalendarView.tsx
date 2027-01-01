@@ -1,30 +1,24 @@
-import { motion } from 'motion/react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { CalendarDayDto, CalendarEntryDto } from '../../application/dto';
-import { clockTime, KIND_LABELS, longDate, weekdayName } from '../format';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { CalendarEntryDto, CalendarMonthDto, TopicListDto } from '../../application/dto';
+import { clockTime, KIND_LABELS, longDate } from '../format';
 import type { Relearn } from '../hooks/useRelearn';
+import { monthAt, monthIndexOf, type MonthIndex } from '../months';
+import { CalendarMonths } from './CalendarMonths';
 import { Collapse } from './Collapse';
 import { TopicLists } from './TopicLists';
 
 interface Props {
   app: Relearn;
-  today: string;
+  /** Replaced on every change, so the months are worked out again only then. */
+  list: TopicListDto;
   /** False when the topics could not be loaded: nothing can be added. */
   canAdd: boolean;
 }
 
-const MAX_DOTS = 4;
-
-interface Month { readonly year: number; readonly month: number }
-const monthOf = (date: string): Month => ({ year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) });
-
-const monthTitle = (year: number, month: number) =>
-  new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-
-/** A month to pick a day from. The day filters the topic lists, which are the same as in Lists. */
-export function CalendarView({ app, today, canAdd }: Props) {
+/** Months to pick a day from. The day filters the topic lists, which are the same as in Lists. */
+export function CalendarView({ app, list, canAdd }: Props) {
+  const { today } = list;
   const { topics, settings, panel, setPanel, change } = app;
-  const [shown, setShown] = useState<Month>(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   // Kept here so a typed name survives picking another day.
   const [newName, setNewName] = useState('');
@@ -32,17 +26,18 @@ export function CalendarView({ app, today, canAdd }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
-  const firstDay = settings?.weekStartsOn ?? 1;
 
-  const calendar = topics.calendar(shown.year, shown.month);
-  const selectedDay = calendar.days.find((d) => d.date === selected) ?? calendar.days[0]!;
-  const blanks = (calendar.days[0]!.weekday - firstDay + 7) % 7;
-  const onTodaysMonth = calendar.days.some((d) => d.isToday);
-
-  const monthAfter = ({ year, month }: Month, delta: number): Month => {
-    const index = year * 12 + (month - 1) + delta;
-    return { year: Math.floor(index / 12), month: (index % 12) + 1 };
-  };
+  const month = useMemo(() => {
+    const known = new Map<MonthIndex, CalendarMonthDto>();
+    return (index: MonthIndex) => {
+      const { year, month: number } = monthAt(index);
+      const found = known.get(index) ?? topics.calendar(year, number);
+      known.set(index, found);
+      return found;
+    };
+    // `list` is not read here: a new one means the topics or the day have changed.
+  }, [topics, list]);
+  const selectedDay = month(monthIndexOf(selected)).days.find((d) => d.date === selected)!;
 
   const dayList = topics.onDay(selectedDay.date);
   const onThisDay = new Set([...dayList.due, ...dayList.pick, ...dayList.later].map((topic) => topic.id));
@@ -75,46 +70,12 @@ export function CalendarView({ app, today, canAdd }: Props) {
   });
 
   /** Select a day. Anything open on a card belongs to the day it was opened on, so it closes. */
-  function selectDay(date: string) {
-    if (date !== selectedDay.date) setPanel(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const selectDay = useCallback((date: string) => {
+    if (date !== selectedRef.current) setPanel(null);
     setSelected(date);
-  }
-
-  /** Show a month and select a day in it: today if it is there, else the first. */
-  function showMonth(next: Month) {
-    setShown(next);
-    const days = topics.calendar(next.year, next.month).days;
-    selectDay((days.find((d) => d.isToday) ?? days[0]!).date);
-  }
-
-  function select(next: Month, date: string) {
-    setShown(next);
-    selectDay(date);
-    requestAnimationFrame(() => gridRef.current?.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus());
-  }
-
-  // Arrow keys move between days, into the next or previous month at the edges; Home and End go to the week's ends.
-  function onGridKey(e: KeyboardEvent<HTMLDivElement>) {
-    const column = (selectedDay.weekday - firstDay + 7) % 7;
-    const steps: Record<string, number> = {
-      ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -column, End: 6 - column,
-    };
-    const step = steps[e.key];
-    if (step === undefined) return;
-    e.preventDefault();
-    const days = calendar.days;
-    const target = days.indexOf(selectedDay) + step;
-    if (target < 0) {
-      const prev = monthAfter(shown, -1);
-      const prevDays = topics.calendar(prev.year, prev.month).days;
-      select(prev, prevDays[prevDays.length + target]!.date);
-    } else if (target >= days.length) {
-      const next = monthAfter(shown, 1);
-      select(next, topics.calendar(next.year, next.month).days[target - days.length]!.date);
-    } else {
-      select(shown, days[target]!.date);
-    }
-  }
+  }, [setPanel]);
 
   async function addTopic(e: FormEvent) {
     e.preventDefault();
@@ -128,29 +89,8 @@ export function CalendarView({ app, today, canAdd }: Props) {
 
   return (
     <section className="calendar" aria-label="Calendar">
-      <div className="calendar-nav">
-        <button type="button" className="link" aria-label="Previous month"
-          onClick={() => showMonth(monthAfter(shown, -1))}>‹</button>
-        <h2 aria-live="polite">{monthTitle(shown.year, shown.month)}</h2>
-        <button type="button" className="link" aria-label="Next month"
-          onClick={() => showMonth(monthAfter(shown, 1))}>›</button>
-        {!onTodaysMonth && (
-          <button type="button" className="link today-link"
-            onClick={() => showMonth(monthOf(today))}>Today</button>
-        )}
-      </div>
-
-      <motion.div key={`${shown.year}-${shown.month}`} className="calendar-grid" role="group" ref={gridRef}
-        aria-label={monthTitle(shown.year, shown.month)} onKeyDown={onGridKey}
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }}>
-        {Array.from({ length: 7 }, (_, i) => (i + firstDay) % 7).map((weekday) => (
-          <div key={weekday} className="weekday" aria-hidden="true">{weekdayName(weekday, 'short')}</div>
-        ))}
-        {Array.from({ length: blanks }, (_, i) => <div key={`blank-${i}`} className="blank" aria-hidden="true" />)}
-        {calendar.days.map((day) => (
-          <DayCell key={day.date} day={day} selected={day.date === selectedDay.date} onSelect={() => selectDay(day.date)} />
-        ))}
-      </motion.div>
+      <CalendarMonths month={month} today={today} selected={selected} onSelect={selectDay}
+        weekStartsOn={settings?.weekStartsOn ?? 1} daysRef={gridRef} />
 
       <ul className="legend" aria-label="Color key">
         {(['good', 'hard', 'forgot', 'studied', 'due'] as const).map((kind) => (
@@ -159,12 +99,12 @@ export function CalendarView({ app, today, canAdd }: Props) {
       </ul>
 
       <div className="day-detail" ref={detailRef}>
-        <h2 className="day-title" aria-live="polite">{longDate(selectedDay.date)}{selectedDay.isToday && <span className="muted"> · today</span>}</h2>
+        <h2 className="day-title" aria-live="polite">{longDate(selectedDay.date, today)}{selectedDay.isToday && <span className="muted"> · today</span>}</h2>
         {/* Only today and earlier: a study date can't be in the future. */}
         {canAdd && selectedDay.date <= today && (
           <form className="day-add" onSubmit={addTopic} autoComplete="off">
             <input ref={nameRef} type="text" required maxLength={200}
-              aria-label={`Add a topic studied on ${longDate(selectedDay.date)}`}
+              aria-label={`Add a topic studied on ${longDate(selectedDay.date, today)}`}
               placeholder={selectedDay.isToday ? 'Add a topic you studied today' : 'Add a topic you studied this day'}
               value={newName} onChange={(e) => setNewName(e.target.value)} />
             <button type="submit" className="primary">Add</button>
@@ -190,23 +130,5 @@ export function CalendarView({ app, today, canAdd }: Props) {
         )}
       </div>
     </section>
-  );
-}
-
-function DayCell({ day, selected, onSelect }: { day: CalendarDayDto; selected: boolean; onSelect: () => void }) {
-  const shown = day.entries.slice(0, MAX_DOTS);
-  const more = day.entries.length - shown.length;
-  // The dots are colour only, so the label says in words what they mean.
-  const label = [longDate(day.date), ...(day.isToday ? ['today'] : []), ...day.entries.map((e) => `${e.name}: ${KIND_LABELS[e.kind]}`)].join(', ');
-  return (
-    <button type="button" data-date={day.date} aria-label={label} aria-pressed={selected}
-      tabIndex={selected ? 0 : -1} className={`day${day.isToday ? ' today' : ''}${selected ? ' selected' : ''}`}
-      onClick={onSelect}>
-      <span className="day-number">{day.day}</span>
-      <span className="dots" aria-hidden="true">
-        {shown.map((entry, i) => <span key={i} className={`dot ${entry.kind}`} />)}
-        {more > 0 && <span className="more">+{more}</span>}
-      </span>
-    </button>
   );
 }
