@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { TopicDto } from '../../application/dto';
-import { daysFrom, relativeDays, stepWait } from '../format';
+import { daysFrom, relativeDays, shortDate, stepWait } from '../format';
 
 const RATINGS = [
   { rating: 'forgot', label: 'Forgot' },
@@ -20,7 +20,8 @@ interface Props {
 }
 
 export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: Props) {
-  const [notesShown, setNotesShown] = useState(false);
+  // Hidden until asked for: seeing it first would turn recalling into reading.
+  const [checking, setChecking] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const id = useId();
 
@@ -39,21 +40,29 @@ export function ReviewPanel({ topic, today, draft, onDraft, onRate, onCancel }: 
 
   return (
     <div className="panel review">
-      <label className="label" htmlFor={id}>What do you remember? (Not saved)</label>
+      <label className="label" htmlFor={id}>What do you remember? (Saved with this review)</label>
       <textarea id={id} ref={ref} rows={4} value={draft} onChange={(e) => onDraft(e.target.value)}
         placeholder="Write down everything you remember, before you look anything up." />
 
       {!topic.notes && (
-        <p className="hint">Then check it against your material. Add notes from ⋯ in Lists to see them here next time.</p>
+        <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
       )}
-      {topic.notes && !notesShown && (
-        <button type="button" className="self-start" onClick={() => setNotesShown(true)}>Check my notes</button>
+      {(topic.notes || topic.lastRecall) && !checking && (
+        <button type="button" className="self-start" onClick={() => setChecking(true)}>
+          {topic.notes ? 'Check my notes' : 'Compare with last time'}
+        </button>
       )}
       <AnimatePresence>
-        {topic.notes && notesShown && (
-          <motion.div className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+        {topic.notes && checking && (
+          <motion.div key="notes" className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
             <span className="label">Your notes</span>
             <div>{topic.notes}</div>
+          </motion.div>
+        )}
+        {topic.lastRecall && checking && (
+          <motion.div key="recall" className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="label">What you wrote on {shortDate(topic.lastRecall.date, today)}</span>
+            <div>{topic.lastRecall.text}</div>
           </motion.div>
         )}
       </AnimatePresence>

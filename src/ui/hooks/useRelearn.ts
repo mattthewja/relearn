@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
-import { withDraft, type Drafts } from '../drafts';
+import { withDraft, withRestoredDraft, type Drafts } from '../drafts';
 import { describeChange } from '../format';
 
 export interface Toast {
@@ -33,8 +33,12 @@ export function useRelearn(container: Container) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [panel, setPanel] = useState<OpenPanel>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
+  /** The topic whose past reviews are open. */
+  const [pastReviewsOf, setPastReviewsOf] = useState<string | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
 
   const refresh = useCallback(() => setList(topics.list(queryRef.current)), [topics]);
 
@@ -75,14 +79,18 @@ export function useRelearn(container: Container) {
 
   useEffect(refresh, [query, refresh]);
 
-  /** Run a change, refresh, and report it. Errors are shown in the toast. */
-  const change = useCallback(async (action: () => Promise<ChangeDto | null>) => {
+  /**
+   * Run a change, refresh, and report it. Errors are shown in the toast.
+   * inPlace: the caller reports it, and the open panel stays open.
+   */
+  const change = useCallback(async (action: () => Promise<ChangeDto | null>, { inPlace = false } = {}) => {
     try {
       const result = await action();
-      setPanel(null);
+      if (!inPlace) setPanel(null);
       const next = topics.list(queryRef.current);
       setList(next);
-      if (result) showToast(describeChange(result, next.today), result.kind !== 'undone');
+      if (inPlace) setToast(null); // its Undo would now reverse this change instead
+      else if (result) showToast(describeChange(result, next.today), result.kind !== 'undone');
       return true;
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err), false);
@@ -94,12 +102,17 @@ export function useRelearn(container: Container) {
 
   /** Rate a review. What was written stays if saving fails. */
   const rate = useCallback(async (id: string, rating: string) => {
-    const saved = await change(() => topics.review(id, rating));
+    const saved = await change(() => topics.review(id, rating, draftsRef.current[id] ?? ''));
     if (saved) setDraft(id, '');
     return saved;
   }, [change, topics, setDraft]);
 
-  const undo = useCallback(() => change(() => topics.undo()), [change, topics]);
+  const undo = useCallback((options?: { inPlace?: boolean }) => change(async () => {
+    const result = await topics.undo();
+    const reopened = result?.kind === 'undone' ? result.reopened : null;
+    if (reopened) setDrafts((all) => withRestoredDraft(all, reopened.topicId, reopened.recall));
+    return result;
+  }, options), [change, topics]);
 
   /** Read the settings again: some, like opening at sign-in, can change outside Relearn. */
   const refreshSettings = useCallback(() => {
@@ -146,8 +159,8 @@ export function useRelearn(container: Container) {
   }, [theme]);
 
   return {
-    status, list, settings, about, toast, panel, query, drafts,
-    setQuery, setPanel, setDraft, change, rate, undo, refreshSettings,
+    status, list, settings, about, toast, panel, query, drafts, pastReviewsOf,
+    setQuery, setPanel, setDraft, setPastReviewsOf, change, rate, undo, refreshSettings,
     setOpenAtLogin, setReminderTime, setRemindersOn, setTheme,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),

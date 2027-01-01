@@ -36,19 +36,28 @@ Scheduling:
 
 Screen: three lists (Due now, Pick the next date, Coming up); add, rename,
 notes, change next date, restart at 1 day, delete, undo, search. Review opens
-a panel with a box for writing down what the user remembers (never saved to
-disk), a button to show the topic's notes, and the three ratings. Closing the
-panel keeps the text as the topic's draft, in memory, until it is rated.
+a panel with a box for writing down what the user remembers, a button to show
+the topic's notes and what was written last time (hidden until asked for, so
+recalling doesn't turn into reading), and the three ratings. Rating always saves
+the text with the review; there is no setting for it. Closing the panel keeps
+the text as the topic's draft, in memory, until it is rated. Undoing a review
+puts its text back as the draft.
+
+Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
+`history`, newest first, with what was written. The text of one review can be
+deleted; its rating and the schedule stay.
 
 Calendar (Lists / Calendar switch in the header): a month grid. Past days show
 what was done, from each topic's `history`: Good green, Hard amber, Forgot
 red, Studied (added or restarted) blue. Reviews waiting show as rings on
 their due date, or on today when late. Topics waiting for a picked date are
-not shown. Selecting a day lists its entries, and the reminder time on days
-with something due. Due and coming topics can be reviewed there, in the same
-panel as in the lists; today also has a Review early button that lists every
-coming topic. Today and earlier days also have a field to add a topic
-studied that day. History starts when it was added; older data has none.
+not shown as rings. The calendar is a filter: selecting a day shows the same
+three lists and topic cards as Lists (the shared `TopicLists`), with only the
+topics done or due that day, so every card action works there. The cards also
+say what was done that day. Never build separate calendar versions of them.
+Days with something due show the reminder time; today also has a Review early
+button that lists every other coming topic. Today and earlier days also have a
+field to add a topic studied that day. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per
@@ -140,7 +149,7 @@ Rules:
 ```json
 {
   "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9",
-  "history": [{ "date": "2027-01-15", "result": "studied" }, { "date": "2027-01-16", "result": "good" }]
+  "history": [{ "date": "2027-01-15", "result": "studied" }, { "date": "2027-01-16", "result": "good", "recall": "Glycolysis, then the Krebs cycle" }]
 }
 ```
 
@@ -148,7 +157,8 @@ Rules:
 user still has to pick a date. `notes` is optional and left out when empty.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
-existed have none.
+existed have none. A review's optional `recall` is what the user wrote, at most
+5,000 characters, left out when empty (from 0.4.0).
 
 ## Commands
 

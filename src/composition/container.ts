@@ -8,9 +8,11 @@ import type {
 import { TopicWorkspace } from '../application/topicWorkspace';
 import { AddTopic } from '../application/usecases/addTopic';
 import { CheckDailyReminder } from '../application/usecases/checkDailyReminder';
+import { DeleteRecall } from '../application/usecases/deleteRecall';
 import { DeleteTopic } from '../application/usecases/deleteTopic';
 import { ExportTopics } from '../application/usecases/exportTopics';
 import { GetCalendarMonth } from '../application/usecases/getCalendarMonth';
+import { GetPastReviews } from '../application/usecases/getPastReviews';
 import { ChooseImportFile, ImportTopics } from '../application/usecases/importTopics';
 import { ListTopics } from '../application/usecases/listTopics';
 import { LoadTopics } from '../application/usecases/loadTopics';
@@ -95,6 +97,8 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       calendar: new GetCalendarMonth(workspace, clock),
       add: new AddTopic(workspace, clock, new RandomIdGenerator()),
       review: new ReviewTopic(workspace, clock),
+      pastReviews: new GetPastReviews(workspace, clock),
+      deleteRecall: new DeleteRecall(workspace),
       setNextDate: new SetNextDate(workspace, clock),
       restart: new RestartTopic(workspace, clock),
       rename: new RenameTopic(workspace),

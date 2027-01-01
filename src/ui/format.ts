@@ -1,6 +1,9 @@
 // Turning DTO data into words for the screen.
 import type { ChangeDto, TopicDto } from '../application/dto';
 
+/** What was done on a topic, or that a review is due, in words. */
+export const KIND_LABELS = { studied: 'Studied', good: 'Good', hard: 'Hard', forgot: 'Forgot', due: 'Due' } as const;
+
 const STEP_WAITS = ['1-day', '3-day', '1-week', '1-month'];
 
 /** "YYYY-MM-DD" as a local Date, for display only. */
@@ -69,12 +72,13 @@ export function describeChange(change: ChangeDto, today: string): string {
     case 'renamed': return `Renamed to “${change.name}”.`;
     case 'notes-saved': return `Notes saved for “${change.name}”.`;
     case 'notes-removed': return `Notes removed from “${change.name}”.`;
+    case 'recall-deleted': return `Deleted what you wrote about “${change.name}”.`;
     case 'deleted': return `Deleted “${change.name}”.`;
     case 'imported':
       return change.mode === 'replace'
         ? `Your topics were replaced with ${countTopics(change.count)}.`
         : `Added ${countTopics(change.count)}.`;
-    case 'undone': return 'Undone.';
+    case 'undone': return change.reopened ? 'Undone. What you wrote is back in the review.' : 'Undone.';
   }
 }
 

@@ -4,8 +4,10 @@ import type { Clock, IdGenerator, TopicRepository } from '../../src/application/
 import { TopicWorkspace } from '../../src/application/topicWorkspace';
 import { AddTopic } from '../../src/application/usecases/addTopic';
 import { CheckDailyReminder } from '../../src/application/usecases/checkDailyReminder';
+import { DeleteRecall } from '../../src/application/usecases/deleteRecall';
 import { DeleteTopic } from '../../src/application/usecases/deleteTopic';
 import { GetCalendarMonth } from '../../src/application/usecases/getCalendarMonth';
+import { GetPastReviews } from '../../src/application/usecases/getPastReviews';
 import { ListTopics } from '../../src/application/usecases/listTopics';
 import { LoadTopics } from '../../src/application/usecases/loadTopics';
 import { RenameTopic } from '../../src/application/usecases/renameTopic';
@@ -74,6 +76,40 @@ describe('ListTopics', () => {
   });
 });
 
+describe('ListTopics for one day of the calendar', () => {
+  const on = (date: string) => {
+    const { due, pick, later } = new ListTopics(workspace, clock).execute({ on: d(date) });
+    return { due: due.map((t) => t.id), pick: pick.map((t) => t.id), later: later.map((t) => t.id) };
+  };
+
+  test('keeps the same three lists, with topics due or done that day', async () => {
+    expect(on('2027-01-20')).toEqual({ due: ['a'], pick: [], later: [] });
+    expect(on('2027-01-22')).toEqual({ due: [], pick: [], later: ['c'] });
+    await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard' }); // next due Jan 23
+    expect(on('2027-01-20')).toEqual({ due: [], pick: [], later: ['a'] });
+    expect(on('2027-01-23')).toEqual({ due: [], pick: [], later: ['a'] });
+  });
+
+  test('late topics are on today; one waiting for a date is on the days it was reviewed', async () => {
+    clock.moment = new Date(2027, 0, 24, 10, 0);
+    expect(on('2027-01-20')).toEqual({ due: [], pick: [], later: [] });
+    expect(on('2027-01-24')).toEqual({ due: ['a', 'c'], pick: [], later: [] });
+    await new SetNextDate(workspace, clock).execute({ id: 'b', date: d('2027-02-01') });
+    clock.moment = new Date(2027, 1, 1, 10, 0);
+    await new ReviewTopic(workspace, clock).execute({ id: 'b', rating: 'good' });
+    expect(on('2027-02-01').pick).toEqual(['b']);
+  });
+
+  test('every day lists exactly the topics its calendar entries name', async () => {
+    await new ReviewTopic(workspace, clock).execute({ id: 'c', rating: 'good' });
+    for (const day of new GetCalendarMonth(workspace, clock).execute().days) {
+      const lists = on(day.date);
+      expect([...lists.due, ...lists.pick, ...lists.later].sort())
+        .toEqual([...new Set(day.entries.map((e) => e.topicId))].sort());
+    }
+  });
+});
+
 describe('reviewing early', () => {
   test('good keeps the step, as the list says beforehand, and undo restores everything', async () => {
     clock.moment = new Date(2027, 0, 18, 10, 0); // Photosynthesis is due in 2 days
@@ -83,7 +119,7 @@ describe('reviewing early', () => {
       reviewIsEarly: true, ratingOutcomes: { forgot: '2027-01-19', hard: '2027-01-21', good: '2027-01-21' },
     });
     expect(await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' }))
-      .toEqual({ kind: 'reviewed', name: 'Photosynthesis', rating: 'good', due: '2027-01-21' });
+      .toEqual({ kind: 'reviewed', topicId: 'a', recall: null, name: 'Photosynthesis', rating: 'good', due: '2027-01-21' });
     expect(repo.saved.find((t) => t.id === 'a')).toMatchObject({
       stage: 1, last: '2027-01-18', history: [{ date: '2027-01-18', result: 'good' }],
     });
@@ -98,7 +134,7 @@ describe('changing topics', () => {
     expect(add).toEqual({ kind: 'added', name: 'Krebs', due: '2027-01-20' });
 
     expect(await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard' }))
-      .toEqual({ kind: 'reviewed', name: 'Photosynthesis', rating: 'hard', due: '2027-01-23' });
+      .toEqual({ kind: 'reviewed', topicId: 'a', name: 'Photosynthesis', rating: 'hard', due: '2027-01-23', recall: null });
 
     expect(await new SetNextDate(workspace, clock).execute({ id: 'b', date: d('2027-03-01') }))
       .toEqual({ kind: 'date-set', name: 'Mitosis', due: '2027-03-01' });
@@ -117,7 +153,7 @@ describe('changing topics', () => {
   test('undo restores the previous list and saves it', async () => {
     await new DeleteTopic(workspace).execute({ id: 'a' });
     expect(repo.saved).toHaveLength(2);
-    expect(await new UndoLastChange(workspace).execute()).toEqual({ kind: 'undone' });
+    expect(await new UndoLastChange(workspace).execute()).toEqual({ kind: 'undone', reopened: null });
     expect(repo.saved).toHaveLength(3);
     expect(await new UndoLastChange(workspace).execute()).toBeNull();
   });
@@ -150,6 +186,52 @@ describe('changing topics', () => {
   });
 });
 
+describe('what was written in reviews', () => {
+  const review = (recall: string) => new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard', recall });
+  const past = () => new GetPastReviews(workspace, clock).execute('a');
+  const undo = () => new UndoLastChange(workspace).execute();
+
+  test('is saved with the review and listed newest first', async () => {
+    expect(past().entries).toEqual([]); // saved before history was kept
+    await review('light reactions');
+    clock.moment = new Date(2027, 0, 23, 10, 0);
+    await review('');
+    expect(past()).toEqual({
+      topicId: 'a', name: 'Photosynthesis', today: '2027-01-23',
+      entries: [
+        { index: 1, date: '2027-01-23', result: 'hard', recall: null },
+        { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions' },
+      ],
+    });
+    const listed = new ListTopics(workspace, clock).execute().later.find((t) => t.id === 'a');
+    expect(listed?.lastRecall).toEqual({ date: '2027-01-20', text: 'light reactions' });
+  });
+
+  test('undoing the review removes it and hands the text back', async () => {
+    await review('light reactions');
+    expect(await undo()).toEqual({ kind: 'undone', reopened: { topicId: 'a', recall: 'light reactions' } });
+    expect(repo.saved).toEqual(seed);
+    await review('');
+    expect(await undo()).toEqual({ kind: 'undone', reopened: null });
+  });
+
+  test('can be deleted on its own, and undo brings it back', async () => {
+    await review('light reactions');
+    const before = repo.saved;
+    expect(await new DeleteRecall(workspace).execute({ id: 'a', index: 0 }))
+      .toEqual({ kind: 'recall-deleted', name: 'Photosynthesis' });
+    expect(repo.saved.find((t) => t.id === 'a')).toMatchObject({ due: '2027-01-23', history: [{ date: '2027-01-20', result: 'hard' }] });
+    expect(past().entries[0]?.recall).toBeNull();
+    expect(await undo()).toEqual({ kind: 'undone', reopened: null });
+    expect(repo.saved).toEqual(before);
+  });
+
+  test('too long is refused and saves nothing', async () => {
+    await expect(review('x'.repeat(5001))).rejects.toThrow(/at most 5000/);
+    expect(repo.saves).toBe(0);
+  });
+});
+
 describe('GetCalendarMonth', () => {
   const entriesOn = (cal: ReturnType<GetCalendarMonth['execute']>, date: string) =>
     cal.days.find((day) => day.date === date)?.entries.map((e) => `${e.name}:${e.kind}`);
@@ -165,19 +247,15 @@ describe('GetCalendarMonth', () => {
     expect(entriesOn(cal, '2027-01-20')).toEqual(['Photosynthesis:hard']);
     expect(entriesOn(cal, '2027-01-22')).toEqual(['Enzymes:due']);
     expect(entriesOn(cal, '2027-01-23')).toEqual(['Photosynthesis:due']);
-    // Due entries carry the topic, to review it from the calendar; done ones don't.
-    const entry = (date: string) => cal.days.find((day) => day.date === date)?.entries[0];
-    expect(entry('2027-01-20')?.topic).toBeNull();
-    expect(entry('2027-01-23')?.topic).toMatchObject({ id: 'a', reviewIsEarly: true });
     // Mitosis waits for a date, so it is not on the calendar.
     expect(cal.days.flatMap((day) => day.entries).some((e) => e.name === 'Mitosis')).toBe(false);
   });
 
-  test('late reviews show on today, with how late they are', () => {
+  test('late reviews show on today, not on the day they were due', () => {
     clock.moment = new Date(2027, 0, 24, 10, 0);
     const cal = new GetCalendarMonth(workspace, clock).execute();
     const today = cal.days.find((day) => day.isToday)!;
-    expect(today.entries.map((e) => [e.name, e.daysLate])).toEqual([['Enzymes', 2], ['Photosynthesis', 4]]);
+    expect(today.entries.map((e) => `${e.name}:${e.kind}`)).toEqual(['Enzymes:due', 'Photosynthesis:due']);
     expect(entriesOn(cal, '2027-01-20')).toEqual([]);
   });
 
