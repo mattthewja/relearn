@@ -1,4 +1,4 @@
-import type { LocalDate } from '../domain/localDate';
+import type { LocalDate, Weekday } from '../domain/localDate';
 import type { TimeOfDay } from '../domain/timeOfDay';
 
 /** "system" follows the computer's light or dark setting. */
@@ -16,6 +16,8 @@ export interface Settings {
   /** The daily reminder appears from this local time. */
   readonly reminderTime: TimeOfDay;
   readonly theme: Theme;
+  /** The first day of each week in the calendar. */
+  readonly weekStartsOn: Weekday;
   /** The day the last daily reminder was shown. */
   readonly lastNotified: LocalDate | null;
 }
@@ -25,5 +27,6 @@ export const DEFAULT_SETTINGS: Settings = {
   remindersOn: true,
   reminderTime: '09:00' as TimeOfDay,
   theme: 'system',
+  weekStartsOn: 1,
   lastNotified: null,
 };

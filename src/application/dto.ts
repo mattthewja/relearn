@@ -138,6 +138,8 @@ export interface SettingsDto {
   /** Local 24-hour "HH:MM". */
   readonly reminderTime: string;
   readonly theme: Theme;
+  /** The calendar's first day of the week: 0 is Sunday, 6 is Saturday. */
+  readonly weekStartsOn: number;
 }
 
 export interface AboutDto {

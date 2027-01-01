@@ -15,9 +15,13 @@ Notable changes to Relearn are recorded here. The format follows
   changed and removed later in **Past reviews**.
 - While reviewing, **Check my notes** also shows what you wrote last time, to
   compare. It stays hidden until you ask.
+- Choose the day your week starts on in the calendar (**Preferences →
+  Calendar**).
 
 ### Changed
 
+- The calendar's weeks start on Monday unless you choose another day. Before,
+  they followed Windows' regional settings.
 - Undoing a review puts what you wrote back in its box.
 - Selecting a day in the calendar now shows the same topic cards as **Lists**,
   for that day's topics. Everything in the ⋯ menu works there too, including

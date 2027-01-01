@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { AboutDto, ImportMode, SettingsDto } from '../../application/dto';
 import type { TransferController } from '../../interface/controllers/transferController';
+import { weekdayName } from '../format';
 import { Dialog } from './Dialog';
 import { TransferSection } from './TransferSection';
 
@@ -9,6 +10,7 @@ interface Props {
   settings: SettingsDto;
   about: AboutDto | null;
   onThemeChange: (theme: string) => Promise<boolean>;
+  onWeekStartChange: (day: number) => Promise<boolean>;
   onRemindersOnChange: (enabled: boolean) => Promise<boolean>;
   onReminderTimeChange: (time: string) => Promise<boolean>;
   onOpenAtLoginChange: (enabled: boolean) => Promise<boolean>;
@@ -27,6 +29,7 @@ export function PreferencesDialog(props: Props) {
   return (
     <Dialog open={open} title="Preferences" onClose={onClose}>
       <AppearanceSection theme={settings.theme} onChange={props.onThemeChange} />
+      <CalendarSection weekStartsOn={settings.weekStartsOn} onChange={props.onWeekStartChange} />
       <ReminderSection settings={settings} onEnabledChange={props.onRemindersOnChange} onTimeChange={props.onReminderTimeChange} />
       <StartupSection settings={settings} onChange={props.onOpenAtLoginChange} />
       <TransferSection transfer={props.transfer} topicCount={props.topicCount} ready={props.topicsReady} onImport={props.onImport} />
@@ -60,6 +63,31 @@ function AppearanceSection({ theme, onChange }: { theme: string; onChange: (them
         ))}
       </fieldset>
       <p className="hint">System follows this computer's light or dark setting.</p>
+    </section>
+  );
+}
+
+function CalendarSection({ weekStartsOn, onChange }: { weekStartsOn: number; onChange: (day: number) => Promise<boolean> }) {
+  // Kept here too, so quick presses of the arrow keys don't wait for saving.
+  const [day, setDay] = useState(weekStartsOn);
+  const id = useId();
+
+  useEffect(() => { setDay(weekStartsOn); }, [weekStartsOn]);
+
+  async function change(next: number) {
+    setDay(next);
+    if (!(await onChange(next))) setDay(weekStartsOn);
+  }
+
+  return (
+    <section className="pref-section">
+      <h3>Calendar</h3>
+      <div className="pref-row">
+        <label htmlFor={id}>Week starts on</label>
+        <select id={id} value={day} onChange={(e) => void change(Number(e.target.value))}>
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => <option key={d} value={d}>{weekdayName(d, 'long')}</option>)}
+        </select>
+      </div>
     </section>
   );
 }

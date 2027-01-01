@@ -16,6 +16,12 @@ export function longDate(iso: string): string {
   return toDate(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
+/** A weekday's name in the user's language; 0 is Sunday. */
+export function weekdayName(weekday: number, style: 'short' | 'long'): string {
+  // Jan 3, 2027 is a Sunday.
+  return new Date(2027, 0, 3 + weekday).toLocaleDateString(undefined, { weekday: style });
+}
+
 export function shortDate(iso: string, today: string): string {
   const date = toDate(iso);
   const sameYear = date.getFullYear() === toDate(today).getFullYear();

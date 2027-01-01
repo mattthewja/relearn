@@ -1,3 +1,4 @@
+import type { Weekday } from '../../domain/localDate';
 import type { TimeOfDay } from '../../domain/timeOfDay';
 import type { AboutDto, SettingsDto } from '../dto';
 import type { AppInfoSource, Autostart, AutostartState, SettingsRepository, WindowTheme } from '../ports';
@@ -18,6 +19,7 @@ export class GetSettings {
       remindersOn: settings.remindersOn,
       reminderTime: settings.reminderTime,
       theme: settings.theme,
+      weekStartsOn: settings.weekStartsOn,
     };
   }
 }
@@ -44,6 +46,15 @@ export class SetRemindersOn {
 
   execute({ enabled }: { readonly enabled: boolean }): Promise<void> {
     return update(this.settings, { remindersOn: enabled });
+  }
+}
+
+/** Change the calendar's first day of the week. Schedules don't depend on it. */
+export class SetWeekStart {
+  constructor(private readonly settings: SettingsRepository) {}
+
+  execute({ day }: { readonly day: Weekday }): Promise<void> {
+    return update(this.settings, { weekStartsOn: day });
   }
 }
 

@@ -14,7 +14,7 @@ import { RenameTopic } from '../../src/application/usecases/renameTopic';
 import { ReviewTopic } from '../../src/application/usecases/reviewTopic';
 import { SetNextDate } from '../../src/application/usecases/setNextDate';
 import {
-  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
+  ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme, SetWeekStart,
 } from '../../src/application/usecases/settingsUseCases';
 import { SetReviewNote } from '../../src/application/usecases/setReviewNote';
 import { SetTopicNotes } from '../../src/application/usecases/setTopicNotes';
@@ -384,6 +384,7 @@ describe('settings', () => {
     const unavailable = new MemoryAutostart(false);
     expect(await new GetSettings(settings, unavailable).execute()).toEqual({
       openAtLogin: true, openAtLoginProblem: null, canChangeOpenAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system',
+      weekStartsOn: 1,
     });
     await new SetOpenAtLogin(settings, unavailable).execute({ enabled: false });
     expect(unavailable.current).toBe('off');
@@ -445,6 +446,14 @@ describe('settings', () => {
     const settings = new MemorySettingsRepository({ ...DEFAULT_SETTINGS, theme: 'light' });
     await expect(new ApplyStartupSettings(settings, failing, window).execute()).rejects.toThrow('registry refused');
     expect(window.applied).toBe('light');
+  });
+
+  test('the week starts on Monday until another day is chosen', async () => {
+    const settings = new MemorySettingsRepository();
+    const get = new GetSettings(settings, new MemoryAutostart());
+    expect((await get.execute()).weekStartsOn).toBe(1);
+    await new SetWeekStart(settings).execute({ day: 0 });
+    expect(await get.execute()).toMatchObject({ weekStartsOn: 0, theme: 'system' });
   });
 
   test('about shows the version and data folder', async () => {

@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { TauriSettingsRepository } from '../../src/infrastructure/tauri/tauriSettingsRepository';
 import { TauriTopicRepository } from '../../src/infrastructure/tauri/tauriTopicRepository';
 import settings020 from '../fixtures/0.2.0/settings.json?raw';
+import settings040 from '../fixtures/0.4.0/settings.json?raw';
 import topics020 from '../fixtures/0.2.0/topics.json?raw';
 import topics040 from '../fixtures/0.4.0/topics.json?raw';
 
@@ -37,13 +38,26 @@ test('topics saved by 0.4.0, with text and notes on reviews, load and save uncha
 test('settings saved by 0.2.0 load with every choice kept', async () => {
   disk.set('settings.json', settings020);
   expect(await new TauriSettingsRepository().load()).toEqual({
-    openAtLogin: false, remindersOn: false, reminderTime: '18:30', theme: 'dark', lastNotified: '2027-01-19',
+    openAtLogin: false, remindersOn: false, reminderTime: '18:30', theme: 'dark', weekStartsOn: 1, lastNotified: '2027-01-19',
   });
 });
 
 test('settings from 0.1.0 load, with defaults for what it did not have', async () => {
   disk.set('settings.json', '{"openAtLogin":false,"lastNotified":"2026-12-30"}');
   expect(await new TauriSettingsRepository().load()).toEqual({
-    openAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system', lastNotified: '2026-12-30',
+    openAtLogin: false, remindersOn: true, reminderTime: '09:00', theme: 'system', weekStartsOn: 1, lastNotified: '2026-12-30',
   });
+});
+
+test('settings saved by 0.4.0 load and save unchanged, and a bad week start falls back to Monday', async () => {
+  disk.set('settings.json', settings040);
+  const repository = new TauriSettingsRepository();
+  const settings = await repository.load();
+  expect(settings).toEqual(JSON.parse(settings040));
+  await repository.save(settings);
+  expect(JSON.parse(disk.get('settings.json')!)).toEqual(JSON.parse(settings040));
+  for (const bad of ['7', '-1', '1.5', '"monday"', 'null']) {
+    disk.set('settings.json', `{"theme":"dark","weekStartsOn":${bad}}`);
+    expect(await repository.load()).toMatchObject({ theme: 'dark', weekStartsOn: 1 });
+  }
 });

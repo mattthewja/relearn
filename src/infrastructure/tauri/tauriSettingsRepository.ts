@@ -1,6 +1,6 @@
 import type { SettingsRepository } from '../../application/ports';
 import { DEFAULT_SETTINGS, isTheme, type Settings } from '../../application/settings';
-import { isLocalDate } from '../../domain/localDate';
+import { isLocalDate, isWeekday } from '../../domain/localDate';
 import { isTimeOfDay } from '../../domain/timeOfDay';
 import { readDataFile, writeDataFile } from './dataFiles';
 
@@ -15,6 +15,7 @@ export class TauriSettingsRepository implements SettingsRepository {
         remindersOn: typeof saved.remindersOn === 'boolean' ? saved.remindersOn : DEFAULT_SETTINGS.remindersOn,
         reminderTime: isTimeOfDay(saved.reminderTime) ? saved.reminderTime : DEFAULT_SETTINGS.reminderTime,
         theme: isTheme(saved.theme) ? saved.theme : DEFAULT_SETTINGS.theme,
+        weekStartsOn: isWeekday(saved.weekStartsOn) ? saved.weekStartsOn : DEFAULT_SETTINGS.weekStartsOn,
         lastNotified: isLocalDate(saved.lastNotified) ? saved.lastNotified : null,
       };
     } catch {
