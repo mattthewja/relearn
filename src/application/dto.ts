@@ -3,7 +3,7 @@
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE } from '../domain/schedule';
 import {
-  isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type Rating, type Section, type Topic,
+  currentNote, isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type Rating, type Section, type Topic,
 } from '../domain/topic';
 import type { Theme } from './settings';
 
@@ -26,6 +26,8 @@ export interface TopicDto {
   readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
   /** What the user wrote most recently in an earlier review, to compare with. */
   readonly lastRecall: { readonly date: string; readonly text: string } | null;
+  /** What the user wanted to work on after the latest review. */
+  readonly workOn: string | null;
 }
 
 /** Everything done on one topic, newest first. */
@@ -43,6 +45,8 @@ export interface PastReviewDto {
   readonly result: HistoryResult;
   /** What the user wrote, if anything. */
   readonly recall: string | null;
+  /** What the user wanted to work on next, if anything. */
+  readonly note: string | null;
 }
 
 export interface TopicListDto {
@@ -86,17 +90,20 @@ export type ChangeDto =
   | { readonly kind: 'added'; readonly name: string; readonly due: string }
   | {
     readonly kind: 'reviewed'; readonly topicId: string; readonly name: string; readonly rating: Rating;
-    readonly due: string | null; readonly recall: string | null;
+    readonly due: string | null; readonly recall: string | null; readonly note: string | null;
   }
   | { readonly kind: 'date-set'; readonly name: string; readonly due: string }
   | { readonly kind: 'restarted'; readonly name: string; readonly due: string }
   | { readonly kind: 'renamed'; readonly name: string }
   | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
-  | { readonly kind: 'recall-deleted'; readonly name: string }
+  | { readonly kind: 'recall-deleted' | 'review-note-saved' | 'review-note-removed'; readonly name: string }
   | { readonly kind: 'deleted'; readonly name: string }
   | { readonly kind: 'imported'; readonly mode: ImportMode; readonly count: number }
-  /** reopened: when a review was undone, what had been written in it. */
-  | { readonly kind: 'undone'; readonly reopened: { readonly topicId: string; readonly recall: string } | null };
+  /** review: when a review was undone, which topic it was of and what had been written in it. */
+  | {
+    readonly kind: 'undone';
+    readonly review: { readonly topicId: string; readonly recall: string | null; readonly note: string | null } | null;
+  };
 
 /** add: only topics the user doesn't have; theirs stay as they are. replace: the file's topics instead of theirs. */
 export type ImportMode = 'add' | 'replace';
@@ -155,5 +162,6 @@ export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
       ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, today).due])) as Record<Rating, string | null>
       : null,
     lastRecall: lastRecall(topic),
+    workOn: currentNote(topic),
   };
 }

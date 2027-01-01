@@ -24,11 +24,12 @@ test('topics saved by 0.2.0 load, and saving them again loses nothing', async ()
   expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics020));
 });
 
-test('topics saved by 0.4.0, with what was written in reviews, load and save unchanged', async () => {
+test('topics saved by 0.4.0, with text and notes on reviews, load and save unchanged', async () => {
   disk.set('topics.json', topics040);
   const repository = new TauriTopicRepository();
   const topics = await repository.load();
   expect(topics[0]?.history?.map((e) => e.recall)).toEqual([undefined, 'Glycolysis: glucose → 2 pyruvate\n  net 2 ATP', undefined]);
+  expect(topics[0]?.history?.at(-1)?.note).toBe('Where the 2 ATP come from');
   await repository.save(topics);
   expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics040));
 });

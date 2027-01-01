@@ -16,6 +16,7 @@ import { SetNextDate } from '../../src/application/usecases/setNextDate';
 import {
   ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
 } from '../../src/application/usecases/settingsUseCases';
+import { SetReviewNote } from '../../src/application/usecases/setReviewNote';
 import { SetTopicNotes } from '../../src/application/usecases/setTopicNotes';
 import { UndoLastChange } from '../../src/application/usecases/undoLastChange';
 import { localDateOf, parseLocalDate as d, type LocalDate } from '../../src/domain/localDate';
@@ -119,7 +120,7 @@ describe('reviewing early', () => {
       reviewIsEarly: true, ratingOutcomes: { forgot: '2027-01-19', hard: '2027-01-21', good: '2027-01-21' },
     });
     expect(await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' }))
-      .toEqual({ kind: 'reviewed', topicId: 'a', recall: null, name: 'Photosynthesis', rating: 'good', due: '2027-01-21' });
+      .toEqual({ kind: 'reviewed', topicId: 'a', recall: null, note: null, name: 'Photosynthesis', rating: 'good', due: '2027-01-21' });
     expect(repo.saved.find((t) => t.id === 'a')).toMatchObject({
       stage: 1, last: '2027-01-18', history: [{ date: '2027-01-18', result: 'good' }],
     });
@@ -134,7 +135,7 @@ describe('changing topics', () => {
     expect(add).toEqual({ kind: 'added', name: 'Krebs', due: '2027-01-20' });
 
     expect(await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard' }))
-      .toEqual({ kind: 'reviewed', topicId: 'a', name: 'Photosynthesis', rating: 'hard', due: '2027-01-23', recall: null });
+      .toEqual({ kind: 'reviewed', topicId: 'a', name: 'Photosynthesis', rating: 'hard', due: '2027-01-23', recall: null, note: null });
 
     expect(await new SetNextDate(workspace, clock).execute({ id: 'b', date: d('2027-03-01') }))
       .toEqual({ kind: 'date-set', name: 'Mitosis', due: '2027-03-01' });
@@ -153,7 +154,7 @@ describe('changing topics', () => {
   test('undo restores the previous list and saves it', async () => {
     await new DeleteTopic(workspace).execute({ id: 'a' });
     expect(repo.saved).toHaveLength(2);
-    expect(await new UndoLastChange(workspace).execute()).toEqual({ kind: 'undone', reopened: null });
+    expect(await new UndoLastChange(workspace).execute()).toEqual({ kind: 'undone', review: null });
     expect(repo.saved).toHaveLength(3);
     expect(await new UndoLastChange(workspace).execute()).toBeNull();
   });
@@ -187,7 +188,7 @@ describe('changing topics', () => {
 });
 
 describe('what was written in reviews', () => {
-  const review = (recall: string) => new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard', recall });
+  const review = (recall: string) => new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard', text: { recall } });
   const past = () => new GetPastReviews(workspace, clock).execute('a');
   const undo = () => new UndoLastChange(workspace).execute();
 
@@ -199,8 +200,8 @@ describe('what was written in reviews', () => {
     expect(past()).toEqual({
       topicId: 'a', name: 'Photosynthesis', today: '2027-01-23',
       entries: [
-        { index: 1, date: '2027-01-23', result: 'hard', recall: null },
-        { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions' },
+        { index: 1, date: '2027-01-23', result: 'hard', recall: null, note: null },
+        { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions', note: null },
       ],
     });
     const listed = new ListTopics(workspace, clock).execute().later.find((t) => t.id === 'a');
@@ -209,10 +210,10 @@ describe('what was written in reviews', () => {
 
   test('undoing the review removes it and hands the text back', async () => {
     await review('light reactions');
-    expect(await undo()).toEqual({ kind: 'undone', reopened: { topicId: 'a', recall: 'light reactions' } });
+    expect(await undo()).toEqual({ kind: 'undone', review: { topicId: 'a', recall: 'light reactions', note: null } });
     expect(repo.saved).toEqual(seed);
     await review('');
-    expect(await undo()).toEqual({ kind: 'undone', reopened: null });
+    expect(await undo()).toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: null } });
   });
 
   test('can be deleted on its own, and undo brings it back', async () => {
@@ -222,13 +223,44 @@ describe('what was written in reviews', () => {
       .toEqual({ kind: 'recall-deleted', name: 'Photosynthesis' });
     expect(repo.saved.find((t) => t.id === 'a')).toMatchObject({ due: '2027-01-23', history: [{ date: '2027-01-20', result: 'hard' }] });
     expect(past().entries[0]?.recall).toBeNull();
-    expect(await undo()).toEqual({ kind: 'undone', reopened: null });
+    expect(await undo()).toEqual({ kind: 'undone', review: null });
     expect(repo.saved).toEqual(before);
   });
 
   test('too long is refused and saves nothing', async () => {
     await expect(review('x'.repeat(5001))).rejects.toThrow(/at most 5000/);
     expect(repo.saves).toBe(0);
+  });
+});
+
+describe('the note on what to work on', () => {
+  const workOn = () => {
+    const list = new ListTopics(workspace, clock).execute();
+    return [...list.due, ...list.pick, ...list.later].find((t) => t.id === 'a')?.workOn;
+  };
+  const undo = () => new UndoLastChange(workspace).execute();
+
+  test('shows on the topic until the next review, and undo hands it back', async () => {
+    const review = new ReviewTopic(workspace, clock);
+    await review.execute({ id: 'a', rating: 'forgot', text: { note: 'the Calvin cycle' } });
+    expect(workOn()).toBe('the Calvin cycle');
+    await review.execute({ id: 'a', rating: 'good' });
+    expect(workOn()).toBeNull();
+    expect(new GetPastReviews(workspace, clock).execute('a').entries.map((e) => e.note)).toEqual([null, 'the Calvin cycle']);
+    await undo();
+    expect(await undo()).toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: 'the Calvin cycle' } });
+    expect(repo.saved).toEqual(seed);
+  });
+
+  test('can be set and removed on a past review, each undoable', async () => {
+    await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' });
+    const set = (note: string) => new SetReviewNote(workspace).execute({ id: 'a', index: 0, note });
+    expect(await set('light reactions')).toEqual({ kind: 'review-note-saved', name: 'Photosynthesis' });
+    expect(workOn()).toBe('light reactions');
+    expect(await set('')).toEqual({ kind: 'review-note-removed', name: 'Photosynthesis' });
+    expect(workOn()).toBeNull();
+    expect(await undo()).toEqual({ kind: 'undone', review: null });
+    expect(workOn()).toBe('light reactions');
   });
 });
 

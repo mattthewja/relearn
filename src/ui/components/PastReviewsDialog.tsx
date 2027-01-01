@@ -1,11 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { PastReviewDto, PastReviewsDto } from '../../application/dto';
+import { noteEditKey, type NoteEdits } from '../drafts';
 import { KIND_LABELS, shortDate } from '../format';
 import { Dialog } from './Dialog';
 
 interface Props {
   /** Null while closed. */
   past: PastReviewsDto | null;
+  /** Notes being edited. They stay when the dialog closes. */
+  noteEdits: NoteEdits;
+  onNoteEdit: (topicId: string, index: number, text: string | null) => void;
+  onSaveNote: (topicId: string, index: number, note: string) => Promise<boolean>;
   onDeleteText: (topicId: string, index: number) => Promise<boolean>;
   /** Undo the last change. */
   onUndo: () => Promise<boolean>;
@@ -13,26 +18,27 @@ interface Props {
 }
 
 /** Everything done on one topic, newest first, with what the user wrote each time. */
-export function PastReviewsDialog({ past, onDeleteText, onUndo, onClose }: Props) {
+export function PastReviewsDialog({ past, onClose, ...rest }: Props) {
   return (
     <Dialog open={past !== null} title="Past reviews" onClose={onClose}>
-      {past && <PastReviews past={past} onDeleteText={onDeleteText} onUndo={onUndo} />}
+      {past && <PastReviews past={past} {...rest} />}
     </Dialog>
   );
 }
 
-function PastReviews({ past, onDeleteText, onUndo }: Omit<Props, 'past' | 'onClose'> & { past: PastReviewsDto }) {
-  // Nothing else can change while the dialog is open, so Undo always reverses this deletion.
-  const [deleted, setDeleted] = useState<number | null>(null);
+function PastReviews({ past, noteEdits, onNoteEdit, onSaveNote, onDeleteText, onUndo }:
+  Omit<Props, 'past' | 'onClose'> & { past: PastReviewsDto }) {
+  // Nothing else can change while the dialog is open, so Undo always reverses this change.
+  const [changed, setChanged] = useState<{ index: number; message: string } | null>(null);
   const busy = useRef(false);
 
-  async function toggle(index: number) {
-    if (busy.current) return;
+  async function run(action: () => Promise<boolean>, after: typeof changed) {
+    if (busy.current) return false;
     busy.current = true;
-    const undoing = deleted === index;
-    const done = undoing ? await onUndo() : await onDeleteText(past.topicId, index);
-    if (done) setDeleted(undoing ? null : index);
+    const done = await action();
+    if (done) setChanged(after);
     busy.current = false;
+    return done;
   }
 
   return (
@@ -40,10 +46,21 @@ function PastReviews({ past, onDeleteText, onUndo }: Omit<Props, 'past' | 'onClo
       <p className="past-topic">{past.name}</p>
       {past.entries.length === 0 && <p className="empty">No reviews yet.</p>}
       <ol className="past-reviews">
-        {past.entries.map((entry) => (
-          <PastReview key={entry.index} entry={entry} today={past.today} deleted={deleted === entry.index}
-            onToggle={() => void toggle(entry.index)} />
-        ))}
+        {past.entries.map((entry) => {
+          const { index } = entry;
+          return (
+            <PastReview key={index} entry={entry} today={past.today}
+              message={changed?.index === index ? changed.message : null}
+              edit={noteEdits[noteEditKey(past.topicId, index)] ?? null}
+              onEdit={(text) => onNoteEdit(past.topicId, index, text)}
+              onSaveNote={async (note) => {
+                const message = note.trim() ? 'Note saved.' : 'Note removed.';
+                if (await run(() => onSaveNote(past.topicId, index, note), { index, message })) onNoteEdit(past.topicId, index, null);
+              }}
+              onDeleteText={() => void run(() => onDeleteText(past.topicId, index), { index, message: 'Text deleted.' })}
+              onUndo={() => run(onUndo, null)} />
+          );
+        })}
       </ol>
     </>
   );
@@ -52,29 +69,93 @@ function PastReviews({ past, onDeleteText, onUndo }: Omit<Props, 'past' | 'onClo
 interface EntryProps {
   entry: PastReviewDto;
   today: string;
-  /** Its text was just deleted, and can be brought back. */
-  deleted: boolean;
-  onToggle: () => void;
+  /** What was just changed here, while it can be undone. */
+  message: string | null;
+  /** The note being typed; null when it isn't being edited. */
+  edit: string | null;
+  onEdit: (text: string | null) => void;
+  onSaveNote: (note: string) => Promise<void>;
+  onDeleteText: () => void;
+  onUndo: () => Promise<boolean>;
 }
 
-function PastReview({ entry, today, deleted, onToggle }: EntryProps) {
+function PastReview({ entry, today, message, edit, onEdit, onSaveNote, onDeleteText, onUndo }: EntryProps) {
+  const noteButton = useRef<HTMLButtonElement>(null);
   const date = shortDate(entry.date, today);
+  const isReview = entry.result !== 'studied';
+
+  const closeEditor = () => {
+    onEdit(null);
+    requestAnimationFrame(() => noteButton.current?.focus());
+  };
+
   return (
     <li>
       <div className="entry-row">
         <span className={`dot ${entry.result}`} aria-hidden="true" />
         <span className="past-result">{KIND_LABELS[entry.result]}</span>
         <span className="muted">{date}</span>
-        {/* One button for both, so the keyboard stays on it. */}
-        {(entry.recall !== null || deleted) && (
-          <button type="button" className="link" onClick={onToggle}
-            aria-label={deleted ? `Undo deleting the text from ${date}` : `Delete the text from ${date}`}>
-            {deleted ? 'Undo' : 'Delete text'}
-          </button>
-        )}
+        <span className="past-actions">
+          {isReview && edit === null && (
+            <button ref={noteButton} type="button" className="link" onClick={() => onEdit(entry.note ?? '')}
+              aria-label={`${entry.note ? 'Edit the note' : 'Add a note'} from ${date}`}>
+              {entry.note ? 'Edit note' : 'Add note'}
+            </button>
+          )}
+          {entry.recall !== null && (
+            <button type="button" className="link" onClick={onDeleteText} aria-label={`Delete the text from ${date}`}>
+              Delete text
+            </button>
+          )}
+        </span>
       </div>
       {entry.recall !== null && <div className="notes-box">{entry.recall}</div>}
-      {deleted && <p className="hint" role="status">Text deleted.</p>}
+      {edit !== null
+        ? <NoteEditor value={edit} onChange={onEdit} onCancel={closeEditor}
+            onSave={() => (edit.trim() === (entry.note ?? '') ? closeEditor() : void onSaveNote(edit))} />
+        : entry.note !== null && <div className="past-note">Work on: {entry.note}</div>}
+      {message !== null && edit === null && (
+        <UndoRow key={message} message={message} onUndo={async () => { if (await onUndo()) noteButton.current?.focus(); }} />
+      )}
     </li>
+  );
+}
+
+function NoteEditor({ value, onChange, onSave, onCancel }: {
+  value: string; onChange: (text: string) => void; onSave: () => void; onCancel: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.setSelectionRange(ref.current.value.length, ref.current.value.length);
+  }, []);
+
+  return (
+    <div>
+      <label className="label" htmlFor={id}>What to work on</label>
+      <textarea id={id} ref={ref} rows={2} value={value} onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (!e.repeat) onSave();
+        }} />
+      <div className="inline">
+        <button type="button" className="primary" onClick={onSave}>Save note</button>
+        <button type="button" className="link" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+/** Says what changed, with the keyboard on Undo: the button or box used for it is gone. */
+function UndoRow({ message, onUndo }: { message: string; onUndo: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div className="entry-row">
+      <span className="hint" role="status">{message}</span>
+      <button ref={ref} type="button" className="link" onClick={onUndo}>Undo</button>
+    </div>
   );
 }

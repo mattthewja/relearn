@@ -23,6 +23,7 @@ import { SetNextDate } from '../application/usecases/setNextDate';
 import {
   ApplyStartupSettings, GetAbout, GetSettings, SetOpenAtLogin, SetReminderTime, SetRemindersOn, SetTheme,
 } from '../application/usecases/settingsUseCases';
+import { SetReviewNote } from '../application/usecases/setReviewNote';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
@@ -99,6 +100,7 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       review: new ReviewTopic(workspace, clock),
       pastReviews: new GetPastReviews(workspace, clock),
       deleteRecall: new DeleteRecall(workspace),
+      setReviewNote: new SetReviewNote(workspace),
       setNextDate: new SetNextDate(workspace, clock),
       restart: new RestartTopic(workspace, clock),
       rename: new RenameTopic(workspace),

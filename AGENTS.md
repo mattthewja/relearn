@@ -37,15 +37,19 @@ Scheduling:
 Screen: three lists (Due now, Pick the next date, Coming up); add, rename,
 notes, change next date, restart at 1 day, delete, undo, search. Review opens
 a panel with a box for writing down what the user remembers, a button to show
-the topic's notes and what was written last time (hidden until asked for, so
-recalling doesn't turn into reading), and the three ratings. Rating always saves
+the topic's notes, what to work on and what was written last time (hidden until
+asked for, so recalling doesn't turn into reading), and the three ratings. Good
+saves at once. Hard and Forgot first ask for an optional note on what to work on;
+Enter saves with or without one. The latest review's note shows on the card until
+the next review (`currentNote`). Rating always saves
 the text with the review; there is no setting for it. Closing the panel keeps
-the text as the topic's draft, in memory, until it is rated. Undoing a review
-puts its text back as the draft.
+the text, the note and the chosen rating as the topic's draft, in memory, until
+it is saved. Undoing a review puts its text and note back as the draft.
 
 Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 `history`, newest first, with what was written. The text of one review can be
-deleted; its rating and the schedule stay.
+deleted, and its note added, changed or removed; its rating and the schedule
+stay. Closing the dialog keeps a note being typed.
 
 Calendar (Lists / Calendar switch in the header): a month grid. Past days show
 what was done, from each topic's `history`: Good green, Hard amber, Forgot
@@ -158,7 +162,8 @@ user still has to pick a date. `notes` is optional and left out when empty.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
 existed have none. A review's optional `recall` is what the user wrote, at most
-5,000 characters, left out when empty (from 0.4.0).
+5,000 characters, and `note` what to work on next, at most 500. Both are left out
+when empty (from 0.4.0).
 
 ## Commands
 

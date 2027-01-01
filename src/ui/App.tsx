@@ -109,6 +109,8 @@ export function App({ container }: { container: Container }) {
         )}
       </main>
       <PastReviewsDialog past={app.pastReviewsOf === null ? null : topics.pastReviews(app.pastReviewsOf)}
+        noteEdits={app.noteEdits} onNoteEdit={app.setNoteEdit}
+        onSaveNote={(id, index, note) => change(() => topics.setReviewNote(id, index, note), { inPlace: true })}
         onDeleteText={(id, index) => change(() => topics.deleteRecall(id, index), { inPlace: true })}
         onUndo={() => undo({ inPlace: true })}
         onClose={() => app.setPastReviewsOf(null)} />

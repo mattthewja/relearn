@@ -32,6 +32,8 @@ export interface HistoryEntry {
   readonly result: HistoryResult;
   /** What the user wrote from memory in this review. Left out when empty. */
   readonly recall?: string;
+  /** What the user wants to work on after this review. Left out when empty; never on "studied". */
+  readonly note?: string;
 }
 
 function withHistory(topic: Topic, entry: HistoryEntry): Topic {
@@ -61,6 +63,15 @@ export type Section = 'due' | 'pick' | 'later';
 export const MAX_NAME_LENGTH = 200;
 export const MAX_NOTES_LENGTH = 5000;
 export const MAX_RECALL_LENGTH = 5000;
+export const MAX_REVIEW_NOTE_LENGTH = 500;
+
+/** What the user wrote in a review. */
+export interface ReviewText {
+  /** What they remembered. */
+  readonly recall?: string;
+  /** What to work on next. */
+  readonly note?: string;
+}
 
 function cleanName(name: string): string {
   const trimmed = name.trim();
@@ -96,21 +107,44 @@ export function isEarlyReview(topic: Topic, today: LocalDate): boolean {
  * (remembering after 2 days doesn't show it would last a week).
  * hard: the same step again. forgot: back to 1 day.
  * After the fixed steps, good and hard leave `due` null so the user picks.
- * `recall` is what the user wrote from memory; it is kept with the review.
+ * What the user wrote is kept with the review.
  */
-export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, recall = ''): Topic {
-  const written = recall.trim();
-  if (written.length > MAX_RECALL_LENGTH) {
-    throw new DomainError(`What you write can be at most ${MAX_RECALL_LENGTH} characters. It has ${written.length} now.`);
-  }
+export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text: ReviewText = {}): Topic {
+  const recall = cleanText(text.recall, 'What you write', MAX_RECALL_LENGTH);
+  const note = cleanNote(text.note);
   let stage: Stage;
   if (rating === 'forgot') stage = 0;
   else if (rating === 'hard' || isEarlyReview(topic, today)) stage = topic.stage;
   else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
   return withHistory(
     { ...topic, last: today, stage, due: dueFor(stage, today) },
-    { date: today, result: rating, ...(written ? { recall: written } : {}) },
+    { date: today, result: rating, ...(recall ? { recall } : {}), ...(note ? { note } : {}) },
   );
+}
+
+function cleanText(text: string | undefined, what: string, max: number): string {
+  const trimmed = text?.trim() ?? '';
+  if (trimmed.length > max) throw new DomainError(`${what} can be at most ${max} characters. It has ${trimmed.length} now.`);
+  return trimmed;
+}
+
+const cleanNote = (note: string | undefined) => cleanText(note, 'The note', MAX_REVIEW_NOTE_LENGTH);
+
+const isReview = (entry: HistoryEntry) => entry.result !== 'studied';
+
+/** What to work on, from the latest review. An older review's note no longer applies. */
+export function currentNote(topic: Topic): string | null {
+  return topic.history?.filter(isReview).at(-1)?.note ?? null;
+}
+
+/** Set or clear the note on the review at `index` in the history. */
+export function setReviewNote(topic: Topic, index: number, note: string): Topic {
+  const history = topic.history ?? [];
+  const entry = history[index];
+  if (!entry || !isReview(entry)) throw new DomainError('There is no review there to add a note to.');
+  const { note: _old, ...rest } = entry;
+  const cleaned = cleanNote(note);
+  return { ...topic, history: history.map((e, i) => (i !== index ? e : cleaned ? { ...rest, note: cleaned } : rest)) };
 }
 
 /** The newest review with something written in it, if any. */
@@ -200,5 +234,6 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
   if (!value || typeof value !== 'object') return false;
   const e = value as Record<string, unknown>;
   return isLocalDate(e.date) && typeof e.result === 'string' && HISTORY_RESULTS.includes(e.result)
-    && (e.recall === undefined || typeof e.recall === 'string');
+    && (e.recall === undefined || typeof e.recall === 'string')
+    && (e.note === undefined || typeof e.note === 'string');
 }

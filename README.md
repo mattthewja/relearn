@@ -18,6 +18,9 @@ offline.
    - **Hard** repeats the same wait.
    - **Forgot** starts over at 1 day.
 
+   After Hard or Forgot you can note what to work on. It shows on the topic
+   until its next review.
+
    Studied it sooner? Review it early from **Coming up**. The wait then starts
    again from today, and Good keeps the same wait instead of moving on.
 4. After the 1-month review, you pick the next date yourself, and again after
@@ -26,8 +29,8 @@ offline.
 The window has three lists: **Due now**, **Pick the next date** and
 **Coming up**. Each topic can have notes, such as where the material is or a
 few key points. What you write in each review is saved on your computer, and
-**Past reviews** in a topic's ⋯ menu shows it, so you can see what you keep
-forgetting. You can also rename a topic, change its next date, restart it at
+**Past reviews** in a topic's ⋯ menu shows it with your notes on what to work on,
+so you can see what you keep forgetting. You can also rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
 Switch to **Calendar** at the top to see a month at a glance: each review
@@ -86,7 +89,7 @@ From version 0.2.0 on, newer versions always open topics saved by older ones.
 
 **Backing up or moving to another computer:** in **Preferences → Backup**,
 **Export topics** saves a copy of everything, including notes, history and
-what you wrote in reviews.
+everything you wrote in reviews.
 **Import topics** reads such a copy (or a `topics.json` file), shows what is in
 it, and lets you:
 

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import type { CalendarEntryDto, TopicDto } from '../../application/dto';
-import { hasDraft } from '../drafts';
+import { draftOf, hasDraft } from '../drafts';
 import { KIND_LABELS, nextDay, relativeDays, reviewName, shortDate } from '../format';
 import type { OpenPanel, Relearn } from '../hooks/useRelearn';
 import { ActionsMenu } from './ActionsMenu';
@@ -65,6 +65,7 @@ export function TopicCard({ topic, today, app, done = [] }: Props) {
             </div>
           )}
           <div className="topic-meta"><Meta topic={topic} today={today} /></div>
+          {topic.workOn && !open('review') && <div className="topic-notes work-on">Work on: {topic.workOn}</div>}
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
         {topic.section !== 'pick' && !open('review') && (
@@ -101,7 +102,7 @@ export function TopicCard({ topic, today, app, done = [] }: Props) {
       </Collapse>
       <Collapse open={open('review') && topic.section !== 'pick'}>
         <ReviewPanel topic={topic} today={today} onCancel={close}
-          draft={drafts[topic.id] ?? ''} onDraft={(text) => app.setDraft(topic.id, text)}
+          draft={draftOf(drafts, topic.id)} onDraft={(part) => app.setDraft(topic.id, part)}
           onRate={(rating) => void app.rate(topic.id, rating)} />
       </Collapse>
     </motion.li>
