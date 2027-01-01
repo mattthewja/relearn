@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
-import type { TopicDto } from '../../application/dto';
+import type { CalendarEntryDto, TopicDto } from '../../application/dto';
 import { hasDraft } from '../drafts';
-import { nextDay, relativeDays, reviewName, shortDate } from '../format';
+import { KIND_LABELS, nextDay, relativeDays, reviewName, shortDate } from '../format';
 import type { OpenPanel, Relearn } from '../hooks/useRelearn';
 import { ActionsMenu } from './ActionsMenu';
 import { Collapse } from './Collapse';
@@ -14,6 +14,8 @@ interface Props {
   topic: TopicDto;
   today: string;
   app: Relearn;
+  /** What was done on the calendar day being looked at. */
+  done?: readonly CalendarEntryDto['kind'][];
 }
 
 function Meta({ topic, today }: { topic: TopicDto; today: string }) {
@@ -33,7 +35,7 @@ function Meta({ topic, today }: { topic: TopicDto; today: string }) {
   return <>Due {shortDate(due, today)}, {relativeDays(days)} · {reviewName(topic)}</>;
 }
 
-export function TopicCard({ topic, today, app }: Props) {
+export function TopicCard({ topic, today, app, done = [] }: Props) {
   const { panel, setPanel, change, topics, drafts } = app;
   const open = (kind: NonNullable<OpenPanel>['kind']) => panel?.id === topic.id && panel.kind === kind;
   const show = (kind: NonNullable<OpenPanel>['kind']) => setPanel({ id: topic.id, kind });
@@ -44,6 +46,7 @@ export function TopicCard({ topic, today, app }: Props) {
   return (
     <motion.li
       className="topic"
+      data-topic={topic.id}
       layout="position"
       layoutId={topic.id}
       initial={{ opacity: 0, y: 8 }}
@@ -56,6 +59,11 @@ export function TopicCard({ topic, today, app }: Props) {
           {open('rename')
             ? <NameEditor initial={topic.name} onCancel={close} onSave={(name) => change(() => topics.rename(topic.id, name))} />
             : <div className="topic-name">{topic.name}</div>}
+          {done.length > 0 && (
+            <div className="topic-done">
+              {done.map((kind, i) => <span key={i}><span className={`dot ${kind}`} aria-hidden="true" />{KIND_LABELS[kind]}</span>)}
+            </div>
+          )}
           <div className="topic-meta"><Meta topic={topic} today={today} /></div>
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
@@ -78,6 +86,7 @@ export function TopicCard({ topic, today, app }: Props) {
         <ActionsMenu topic={topic}
           onRename={() => show('rename')}
           onNotes={() => show('notes')}
+          onPastReviews={() => app.setPastReviewsOf(topic.id)}
           onChangeDate={() => show('date')}
           onRestart={() => change(() => topics.restart(topic.id))}
           onDelete={() => change(() => topics.remove(topic.id))} />

@@ -2,7 +2,9 @@
 // objects or functions cross this boundary.
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE } from '../domain/schedule';
-import { isEarlyReview, RATINGS, reviewTopic, sectionOf, type Rating, type Section, type Topic } from '../domain/topic';
+import {
+  isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type Rating, type Section, type Topic,
+} from '../domain/topic';
 import type { Theme } from './settings';
 
 export interface TopicDto {
@@ -22,6 +24,25 @@ export interface TopicDto {
   readonly reviewIsEarly: boolean;
   /** The next due date each rating would give today (null = pick a date). Null while the user has to pick a date. */
   readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
+  /** What the user wrote most recently in an earlier review, to compare with. */
+  readonly lastRecall: { readonly date: string; readonly text: string } | null;
+}
+
+/** Everything done on one topic, newest first. */
+export interface PastReviewsDto {
+  readonly topicId: string;
+  readonly name: string;
+  readonly today: string;
+  readonly entries: readonly PastReviewDto[];
+}
+
+export interface PastReviewDto {
+  /** Its place in the topic's history, for changing it. */
+  readonly index: number;
+  readonly date: string;
+  readonly result: HistoryResult;
+  /** What the user wrote, if anything. */
+  readonly recall: string | null;
 }
 
 export interface TopicListDto {
@@ -38,11 +59,7 @@ export interface CalendarEntryDto {
   readonly topicId: string;
   readonly name: string;
   /** studied / good / hard / forgot: done that day. due: a review waiting. */
-  readonly kind: 'studied' | Rating | 'due';
-  /** For due entries shown on today: days past the due date (0 if due today). */
-  readonly daysLate: number;
-  /** For due entries: the topic, so it can be reviewed from the calendar. */
-  readonly topic: TopicDto | null;
+  readonly kind: HistoryResult | 'due';
 }
 
 export interface CalendarDayDto {
@@ -67,14 +84,19 @@ export interface CalendarMonthDto {
 /** What a change did, so the interface can describe it. */
 export type ChangeDto =
   | { readonly kind: 'added'; readonly name: string; readonly due: string }
-  | { readonly kind: 'reviewed'; readonly name: string; readonly rating: Rating; readonly due: string | null }
+  | {
+    readonly kind: 'reviewed'; readonly topicId: string; readonly name: string; readonly rating: Rating;
+    readonly due: string | null; readonly recall: string | null;
+  }
   | { readonly kind: 'date-set'; readonly name: string; readonly due: string }
   | { readonly kind: 'restarted'; readonly name: string; readonly due: string }
   | { readonly kind: 'renamed'; readonly name: string }
   | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
+  | { readonly kind: 'recall-deleted'; readonly name: string }
   | { readonly kind: 'deleted'; readonly name: string }
   | { readonly kind: 'imported'; readonly mode: ImportMode; readonly count: number }
-  | { readonly kind: 'undone' };
+  /** reopened: when a review was undone, what had been written in it. */
+  | { readonly kind: 'undone'; readonly reopened: { readonly topicId: string; readonly recall: string } | null };
 
 /** add: only topics the user doesn't have; theirs stay as they are. replace: the file's topics instead of theirs. */
 export type ImportMode = 'add' | 'replace';
@@ -132,5 +154,6 @@ export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
     ratingOutcomes: section !== 'pick'
       ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, today).due])) as Record<Rating, string | null>
       : null,
+    lastRecall: lastRecall(topic),
   };
 }

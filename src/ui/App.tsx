@@ -1,12 +1,13 @@
-import { LayoutGroup, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { Container } from '../composition/container';
 import { AddTopicForm } from './components/AddTopicForm';
 import { CalendarView } from './components/CalendarView';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
+import { PastReviewsDialog } from './components/PastReviewsDialog';
 import { PreferencesDialog } from './components/PreferencesDialog';
 import { ToastBar } from './components/ToastBar';
-import { TopicSection } from './components/TopicSection';
+import { TopicLists } from './components/TopicLists';
 import { clockTime, longDate } from './format';
 import { useRelearn } from './hooks/useRelearn';
 
@@ -18,11 +19,12 @@ export function App({ container }: { container: Container }) {
   const app = useRelearn(container);
   const { status, list, settings, toast, query, setQuery, panel, setPanel, undo, change, topics } = app;
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const dialogOpen = preferencesOpen || app.pastReviewsOf !== null;
   const [view, setView] = useState<'lists' | 'calendar'>('lists');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (preferencesOpen) return; // the dialog handles its own keys
+      if (dialogOpen) return; // the dialog handles its own keys
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !isTyping(e.target)) {
         e.preventDefault();
         void undo();
@@ -33,7 +35,7 @@ export function App({ container }: { container: Container }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [undo, panel, setPanel, preferencesOpen]);
+  }, [undo, panel, setPanel, dialogOpen]);
 
   const showView = (next: typeof view) => {
     if (next === view) return;
@@ -71,12 +73,7 @@ export function App({ container }: { container: Container }) {
         )}
 
         {view === 'calendar' ? (
-          <CalendarView topics={topics} today={list.today} settings={settings}
-            reviewing={panel?.kind === 'review' ? panel.id : null}
-            onReviewing={(id) => setPanel(id === null ? null : { id, kind: 'review' })}
-            drafts={app.drafts} onDraft={app.setDraft}
-            onRate={(id, rating) => void app.rate(id, rating)}
-            {...(ready ? { onAdd: (name: string, studied: string) => change(() => topics.add(name, studied)) } : {})} />
+          <CalendarView app={app} today={list.today} canAdd={ready} />
         ) : (
           <>
             {ready && <AddTopicForm today={list.today} onAdd={(name, studied) => change(() => topics.add(name, studied))} />}
@@ -94,12 +91,8 @@ export function App({ container }: { container: Container }) {
             )}
             {searching && shown === 0 && <p className="empty">No topics match your search.</p>}
 
-            <LayoutGroup>
-              <TopicSection title="Due now" topics={list.due} today={list.today} app={app}
-                {...(list.total > 0 && !searching ? { emptyText: 'Nothing due. Nice work.' } : {})} />
-              <TopicSection title="Pick the next date" topics={list.pick} today={list.today} app={app} />
-              <TopicSection title="Coming up" topics={list.later} today={list.today} app={app} />
-            </LayoutGroup>
+            <TopicLists id="lists" list={list} app={app}
+              {...(list.total > 0 && !searching ? { nothingDueText: 'Nothing due. Nice work.' } : {})} />
           </>
         )}
 
@@ -115,6 +108,10 @@ export function App({ container }: { container: Container }) {
           </footer>
         )}
       </main>
+      <PastReviewsDialog past={app.pastReviewsOf === null ? null : topics.pastReviews(app.pastReviewsOf)}
+        onDeleteText={(id, index) => change(() => topics.deleteRecall(id, index), { inPlace: true })}
+        onUndo={() => undo({ inPlace: true })}
+        onClose={() => app.setPastReviewsOf(null)} />
       <ToastBar toast={toast} onUndo={() => void undo()} />
       {settings && (
         <PreferencesDialog open={preferencesOpen} settings={settings} about={app.about}

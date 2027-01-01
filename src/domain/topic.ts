@@ -30,10 +30,29 @@ const HISTORY_RESULTS: readonly string[] = ['studied', ...RATINGS];
 export interface HistoryEntry {
   readonly date: LocalDate;
   readonly result: HistoryResult;
+  /** What the user wrote from memory in this review. Left out when empty. */
+  readonly recall?: string;
 }
 
 function withHistory(topic: Topic, entry: HistoryEntry): Topic {
   return { ...topic, history: [...(topic.history ?? []), entry] };
+}
+
+/** A topic's place on the calendar: something done that day, or a review due. */
+export interface DayMark {
+  readonly date: LocalDate;
+  readonly kind: HistoryResult | 'due';
+}
+
+/**
+ * Every calendar day a topic belongs to: what was done, oldest first, then the
+ * waiting review on its due date, or on today if it is late. A topic waiting
+ * for the user to pick a date has no due mark.
+ */
+export function dayMarks(topic: Topic, today: LocalDate): DayMark[] {
+  const done = (topic.history ?? []).map(({ date, result }): DayMark => ({ date, kind: result }));
+  if (topic.due === null) return done;
+  return [...done, { date: topic.due < today ? today : topic.due, kind: 'due' }];
 }
 
 /** Which list a topic belongs in. */
@@ -41,6 +60,7 @@ export type Section = 'due' | 'pick' | 'later';
 
 export const MAX_NAME_LENGTH = 200;
 export const MAX_NOTES_LENGTH = 5000;
+export const MAX_RECALL_LENGTH = 5000;
 
 function cleanName(name: string): string {
   const trimmed = name.trim();
@@ -76,13 +96,41 @@ export function isEarlyReview(topic: Topic, today: LocalDate): boolean {
  * (remembering after 2 days doesn't show it would last a week).
  * hard: the same step again. forgot: back to 1 day.
  * After the fixed steps, good and hard leave `due` null so the user picks.
+ * `recall` is what the user wrote from memory; it is kept with the review.
  */
-export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate): Topic {
+export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, recall = ''): Topic {
+  const written = recall.trim();
+  if (written.length > MAX_RECALL_LENGTH) {
+    throw new DomainError(`What you write can be at most ${MAX_RECALL_LENGTH} characters. It has ${written.length} now.`);
+  }
   let stage: Stage;
   if (rating === 'forgot') stage = 0;
   else if (rating === 'hard' || isEarlyReview(topic, today)) stage = topic.stage;
   else stage = Math.min(topic.stage + 1, LAST_STAGE) as Stage;
-  return withHistory({ ...topic, last: today, stage, due: dueFor(stage, today) }, { date: today, result: rating });
+  return withHistory(
+    { ...topic, last: today, stage, due: dueFor(stage, today) },
+    { date: today, result: rating, ...(written ? { recall: written } : {}) },
+  );
+}
+
+/** The newest review with something written in it, if any. */
+export function lastRecall(topic: Topic): { readonly date: LocalDate; readonly text: string } | null {
+  const entry = topic.history?.filter((e) => e.recall).at(-1);
+  return entry?.recall ? { date: entry.date, text: entry.recall } : null;
+}
+
+/** Remove what was written in the review at `index` in the history. The review and the schedule stay. */
+export function removeRecall(topic: Topic, index: number): Topic {
+  const history = topic.history ?? [];
+  if (!history[index]?.recall) throw new DomainError('That review has no text to delete.');
+  return {
+    ...topic,
+    history: history.map((entry, i) => {
+      if (i !== index) return entry;
+      const { recall: _old, ...rest } = entry;
+      return rest;
+    }),
+  };
 }
 
 /**
@@ -151,5 +199,6 @@ export function validateTopics(data: unknown): Topic[] {
 function isHistoryEntry(value: unknown): value is HistoryEntry {
   if (!value || typeof value !== 'object') return false;
   const e = value as Record<string, unknown>;
-  return isLocalDate(e.date) && typeof e.result === 'string' && HISTORY_RESULTS.includes(e.result);
+  return isLocalDate(e.date) && typeof e.result === 'string' && HISTORY_RESULTS.includes(e.result)
+    && (e.recall === undefined || typeof e.recall === 'string');
 }

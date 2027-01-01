@@ -1,6 +1,7 @@
 // Holds the loaded topics, applies changes one at a time, saves them, and
 // keeps the history for Undo. Use cases change topics only through here.
 import type { Topic, TopicId } from '../domain/topic';
+import type { ChangeDto } from './dto';
 import { ReadOnlyError, TopicNotFoundError, TopicsUnreadableError } from './errors';
 import type { TopicRepository } from './ports';
 
@@ -11,7 +12,8 @@ export type LoadState =
 
 export class TopicWorkspace {
   private topics: readonly Topic[] = [];
-  private history: (readonly Topic[])[] = [];
+  /** Each change made, with the list as it was before. */
+  private history: { readonly before: readonly Topic[]; readonly change: ChangeDto }[] = [];
   private state: LoadState = { status: 'not-loaded' };
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -50,30 +52,30 @@ export class TopicWorkspace {
 
   /**
    * Change the list and save it. `change` gets the current list and returns
-   * the new one plus a result. Changes run in order, never at the same time.
+   * the new one plus what the change did. Changes run in order, never at the same time.
    * If saving fails, the list goes back to how it was and the error is thrown.
    */
-  mutate<T>(change: (topics: readonly Topic[]) => { topics: readonly Topic[]; result: T }): Promise<T> {
+  mutate(change: (topics: readonly Topic[]) => { topics: readonly Topic[]; result: ChangeDto }): Promise<ChangeDto> {
     return this.enqueue(async () => {
       this.requireReady();
       const before = this.topics;
       const { topics, result } = change(before);
       await this.persist(topics, before);
-      this.history.push(before);
+      this.history.push({ before, change: result });
       if (this.history.length > this.undoLimit) this.history.shift();
       return result;
     });
   }
 
-  /** Go back one change. Returns false if there is nothing to undo. */
-  undo(): Promise<boolean> {
+  /** Go back one change. Returns the change undone, or null if there was none. */
+  undo(): Promise<ChangeDto | null> {
     return this.enqueue(async () => {
       this.requireReady();
-      const previous = this.history.at(-1);
-      if (!previous) return false;
-      await this.persist(previous, this.topics);
+      const last = this.history.at(-1);
+      if (!last) return null;
+      await this.persist(last.before, this.topics);
       this.history.pop();
-      return true;
+      return last.change;
     });
   }
 

@@ -1,9 +1,11 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
-import type { CalendarMonthDto, ChangeDto, LoadResultDto, TopicListDto } from '../../application/dto';
+import type { CalendarMonthDto, ChangeDto, LoadResultDto, PastReviewsDto, TopicListDto } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
+import type { DeleteRecall } from '../../application/usecases/deleteRecall';
 import type { GetCalendarMonth } from '../../application/usecases/getCalendarMonth';
+import type { GetPastReviews } from '../../application/usecases/getPastReviews';
 import type { DeleteTopic } from '../../application/usecases/deleteTopic';
 import type { ListTopics } from '../../application/usecases/listTopics';
 import type { LoadTopics } from '../../application/usecases/loadTopics';
@@ -24,6 +26,8 @@ export interface TopicUseCases {
   readonly calendar: GetCalendarMonth;
   readonly add: AddTopic;
   readonly review: ReviewTopic;
+  readonly pastReviews: GetPastReviews;
+  readonly deleteRecall: DeleteRecall;
   readonly setNextDate: SetNextDate;
   readonly restart: RestartTopic;
   readonly rename: RenameTopic;
@@ -59,6 +63,11 @@ export class TopicController {
     return this.useCases.list.execute({ query });
   }
 
+  /** The same lists, with only the topics on one day of the calendar. */
+  onDay(date: string): TopicListDto {
+    return this.useCases.list.execute({ on: dateFrom(date, 'day') });
+  }
+
   /** A month of the calendar; today's month when none is given. Month 1 is January. */
   calendar(year?: number, month?: number): CalendarMonthDto {
     if (year === undefined || month === undefined) return this.useCases.calendar.execute();
@@ -72,9 +81,19 @@ export class TopicController {
     return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date') }));
   }
 
-  review(id: string, rating: string): Promise<ChangeDto> {
+  /** `recall` is what the user wrote from memory; it is saved with the review. */
+  review(id: string, rating: string, recall: string): Promise<ChangeDto> {
     if (!RATINGS.includes(rating as Rating)) throw new UserFacingError(`Unknown rating: ${rating}`);
-    return run(() => this.useCases.review.execute({ id, rating: rating as Rating }));
+    return run(() => this.useCases.review.execute({ id, rating: rating as Rating, recall }));
+  }
+
+  pastReviews(id: string): PastReviewsDto {
+    return this.useCases.pastReviews.execute(id);
+  }
+
+  /** Delete what was written in one review. `index` comes from `pastReviews`. */
+  deleteRecall(id: string, index: number): Promise<ChangeDto> {
+    return run(() => this.useCases.deleteRecall.execute({ id, index }));
   }
 
   setNextDate(id: string, date: string): Promise<ChangeDto> {

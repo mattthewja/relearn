@@ -12,8 +12,8 @@ offline.
 2. Relearn tells you when it is due: after **1 day**, then **3 days**, then
    **1 week**, then **1 month**. Each wait counts from the day you actually
    reviewed, so a late review never shortens the next gap.
-3. When a topic is due, click **Review**. Write down what you remember (this
-   is never saved), check it against your notes, then rate how it went:
+3. When a topic is due, click **Review**. Write down what you remember, check
+   it against your notes and what you wrote last time, then rate how it went:
    - **Good** moves on to the next, longer wait.
    - **Hard** repeats the same wait.
    - **Forgot** starts over at 1 day.
@@ -25,14 +25,16 @@ offline.
 
 The window has three lists: **Due now**, **Pick the next date** and
 **Coming up**. Each topic can have notes, such as where the material is or a
-few key points. You can rename a topic, change its next date, restart it at
+few key points. What you write in each review is saved on your computer, and
+**Past reviews** in a topic's ⋯ menu shows it, so you can see what you keep
+forgetting. You can also rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
 Switch to **Calendar** at the top to see a month at a glance: each review
 you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
-a topic you studied), and the reviews coming up. Select a day to see its
-topics and the reminder time, to review a topic that is due or coming up, or
-to add a topic you studied that day.
+a topic you studied), and the reviews coming up. Select a day to see just its
+topics, with everything you can do in the lists, or to add a topic you studied
+that day.
 
 Relearn lives in the system tray. Closing the window keeps it running; use
 **Quit** in the tray menu to exit. It starts hidden when you sign in, and
@@ -83,7 +85,8 @@ ever can't read the file, it leaves it untouched and tells you where it is.
 From version 0.2.0 on, newer versions always open topics saved by older ones.
 
 **Backing up or moving to another computer:** in **Preferences → Backup**,
-**Export topics** saves a copy of everything, including notes and history.
+**Export topics** saves a copy of everything, including notes, history and
+what you wrote in reviews.
 **Import topics** reads such a copy (or a `topics.json` file), shows what is in
 it, and lets you:
 

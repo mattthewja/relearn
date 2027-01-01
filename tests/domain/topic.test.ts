@@ -3,7 +3,8 @@ import { DomainError } from '../../src/domain/errors';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import { dueFor, LAST_STAGE } from '../../src/domain/schedule';
 import {
-  createTopic, isEarlyReview, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, validateTopics, type Topic,
+  createTopic, isEarlyReview, lastRecall, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes,
+  validateTopics, type Topic,
 } from '../../src/domain/topic';
 
 const topic = (over: Partial<Topic> = {}): Topic => ({
@@ -171,6 +172,35 @@ describe('history', () => {
   });
 });
 
+describe('what was written in a review', () => {
+  const written = (text: string) => reviewTopic(topic(), 'good', d('2027-01-13'), text);
+
+  test('is kept with the review, trimmed, and left out when empty', () => {
+    expect(written(' Krebs\n  ATP \n').history).toEqual([{ date: '2027-01-13', result: 'good', recall: 'Krebs\n  ATP' }]);
+    expect(written(' \n').history).toEqual([{ date: '2027-01-13', result: 'good' }]);
+  });
+
+  test('can be 5,000 characters, not more', () => {
+    expect(written('x'.repeat(5000)).history?.[0]?.recall).toHaveLength(5000);
+    expect(() => written('x'.repeat(5001))).toThrow(/at most 5000 characters. It has 5001/);
+  });
+
+  test('lastRecall is the newest text, skipping later reviews without any', () => {
+    expect(lastRecall(topic())).toBeNull();
+    const t = reviewTopic(reviewTopic(written('first'), 'hard', d('2027-01-16'), 'second'), 'good', d('2027-01-19'));
+    expect(lastRecall(t)).toEqual({ date: '2027-01-16', text: 'second' });
+  });
+
+  test('removing it changes only that text', () => {
+    const t = reviewTopic(written('first'), 'hard', d('2027-01-16'), 'second');
+    const after = removeRecall(t, 0);
+    expect(after).toEqual({ ...t, history: [{ date: '2027-01-13', result: 'good' }, t.history![1]] });
+    expect(t.history?.[0]?.recall).toBe('first');
+    expect(() => removeRecall(after, 0)).toThrow(/no text/);
+    expect(() => removeRecall(t, 9)).toThrow(/no text/);
+  });
+});
+
 describe('validateTopics', () => {
   test('accepts good data, including files from version 0.1', () => {
     expect(validateTopics([])).toEqual([]);
@@ -186,5 +216,6 @@ describe('validateTopics', () => {
     expect(() => validateTopics([topic(), topic()])).toThrow(/repeats/);
     expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'okay' }] }])).toThrow(/history/);
     expect(() => validateTopics([{ ...topic(), history: {} }])).toThrow(/history/);
+    expect(() => validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'good', recall: 5 }] }])).toThrow(/history/);
   });
 });

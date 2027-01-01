@@ -3,6 +3,23 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- What you write in a review is now saved with it. **Past reviews**, in a
+  topic's ⋯ menu, lists every review with its date, rating and text, newest
+  first. You can delete the text from any of them.
+- While reviewing, **Check my notes** also shows what you wrote last time, to
+  compare. It stays hidden until you ask.
+
+### Changed
+
+- Undoing a review puts what you wrote back in its box.
+- Selecting a day in the calendar now shows the same topic cards as **Lists**,
+  for that day's topics. Everything in the ⋯ menu works there too, including
+  notes and past reviews.
+
 ## 0.3.1 - 2026-12-31
 
 ### Fixed

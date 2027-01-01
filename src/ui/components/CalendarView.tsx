@@ -1,28 +1,18 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import type { CalendarDayDto, CalendarEntryDto, SettingsDto, TopicDto } from '../../application/dto';
-import type { TopicController } from '../../interface/controllers/topicController';
-import { hasDraft, type Drafts } from '../drafts';
-import { clockTime, longDate, relativeDays } from '../format';
+import type { CalendarDayDto, CalendarEntryDto } from '../../application/dto';
+import { clockTime, KIND_LABELS, longDate } from '../format';
+import type { Relearn } from '../hooks/useRelearn';
 import { Collapse } from './Collapse';
-import { ReviewPanel } from './ReviewPanel';
+import { TopicLists } from './TopicLists';
 
 interface Props {
-  topics: TopicController;
+  app: Relearn;
   today: string;
-  settings: SettingsDto | null;
-  /** Add a topic studied on a day. Left out when topics can't be changed. */
-  onAdd?: (name: string, studied: string) => Promise<boolean>;
-  /** The topic whose review panel is open, if any. */
-  reviewing: string | null;
-  onReviewing: (id: string | null) => void;
-  /** What the user has written in reviews not rated yet. */
-  drafts: Drafts;
-  onDraft: (id: string, text: string) => void;
-  onRate: (id: string, rating: 'forgot' | 'hard' | 'good') => void;
+  /** False when the topics could not be loaded: nothing can be added. */
+  canAdd: boolean;
 }
 
-const KIND_LABELS = { studied: 'Studied', good: 'Good', hard: 'Hard', forgot: 'Forgot', due: 'Due' } as const;
 const MAX_DOTS = 4;
 
 interface Month { readonly year: number; readonly month: number }
@@ -48,14 +38,9 @@ const monthTitle = (year: number, month: number) =>
 const weekdayName = (weekday: number) =>
   new Date(2027, 0, 3 + weekday).toLocaleDateString(undefined, { weekday: 'short' });
 
-function entryLabel(entry: CalendarEntryDto, day: CalendarDayDto): string {
-  if (entry.kind !== 'due') return KIND_LABELS[entry.kind];
-  if (!day.isToday) return 'Review due';
-  if (entry.daysLate === 0) return 'Due today';
-  return entry.daysLate === 1 ? 'Due, 1 day late' : `Due, ${entry.daysLate} days late`;
-}
-
-export function CalendarView({ topics, today, settings, onAdd, reviewing, onReviewing, drafts, onDraft, onRate }: Props) {
+/** A month to pick a day from. The day filters the topic lists, which are the same as in Lists. */
+export function CalendarView({ app, today, canAdd }: Props) {
+  const { topics, settings, panel, setPanel, change } = app;
   const [shown, setShown] = useState<Month>(() => monthOf(today));
   const [selected, setSelected] = useState(today);
   // Kept here so a typed name survives picking another day.
@@ -76,23 +61,39 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
     return { year: Math.floor(index / 12), month: (index % 12) + 1 };
   };
 
-  // When a review closes, keep the keyboard where the user was: on the topic's
-  // Review button, or on the selected day if the topic has left this day.
-  const lastReviewing = useRef(reviewing);
-  useEffect(() => {
-    const closed = lastReviewing.current;
-    lastReviewing.current = reviewing;
-    if (closed === null || reviewing !== null) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && !detailRef.current?.contains(active)) return;
-    const button = [...detailRef.current?.querySelectorAll<HTMLElement>('[data-review]') ?? []]
-      .find((b) => b.dataset.review === closed);
-    (button ?? gridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus();
-  }, [reviewing]);
+  const dayList = topics.onDay(selectedDay.date);
+  const onThisDay = new Set([...dayList.due, ...dayList.pick, ...dayList.later].map((topic) => topic.id));
+  const doneThatDay = new Map<string, CalendarEntryDto['kind'][]>();
+  for (const { topicId, kind } of selectedDay.entries) {
+    if (kind !== 'due') doneThatDay.set(topicId, [...(doneThatDay.get(topicId) ?? []), kind]);
+  }
+  // On today, any other coming topic can be reviewed early, whatever day it is due.
+  // The unfiltered list: a search typed in Lists doesn't apply here.
+  const everything = topics.list();
+  const coming = selectedDay.isToday ? everything.later.filter((topic) => !onThisDay.has(topic.id)) : [];
 
-  /** Select a day. An open review belongs to the day it was opened on, so it closes. */
+  // When part of a card closes, keep the keyboard where the user was: on the
+  // card, or on the selected day if the topic has left this day.
+  const openId = panel?.id ?? null;
+  const lastOpen = useRef(openId);
+  useEffect(() => {
+    const closed = lastOpen.current;
+    lastOpen.current = openId;
+    if (closed === null || openId !== null) return;
+    const active = document.activeElement;
+    const wasInside = active?.closest('li.topic') && !active.closest('.topic-row');
+    if (active && active !== document.body && !wasInside) return;
+    const stillShown = onThisDay.has(closed) || (earlyOpen && coming.some((topic) => topic.id === closed));
+    const card = stillShown && [...detailRef.current?.querySelectorAll<HTMLElement>('[data-topic]') ?? []]
+      .find((el) => el.dataset.topic === closed);
+    const target = (card && card.querySelector<HTMLElement>('.topic-row button'))
+      || gridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    target?.focus();
+  });
+
+  /** Select a day. Anything open on a card belongs to the day it was opened on, so it closes. */
   function selectDay(date: string) {
-    if (date !== selectedDay.date) onReviewing(null);
+    if (date !== selectedDay.date) setPanel(null);
     setSelected(date);
   }
 
@@ -134,19 +135,13 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
 
   async function addTopic(e: FormEvent) {
     e.preventDefault();
-    if (onAdd && await onAdd(newName, selectedDay.date)) {
+    if (await change(() => topics.add(newName, selectedDay.date))) {
       setNewName('');
       nameRef.current?.focus();
     }
   }
 
-  // On today, any coming topic can be reviewed early, whatever day it is due.
-  // The unfiltered list: a search typed in Lists doesn't apply here.
-  const coming = selectedDay.isToday ? topics.list().later : [];
-
   const dueAhead = selectedDay.entries.some((e) => e.kind === 'due') && selectedDay.date >= today;
-
-  const reviewProps = { today, reviewing, onReviewing, drafts, onDraft, onRate };
 
   return (
     <section className="calendar" aria-label="Calendar">
@@ -181,9 +176,9 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
       </ul>
 
       <div className="day-detail" ref={detailRef}>
-        <h3 aria-live="polite">{longDate(selectedDay.date)}{selectedDay.isToday && <span className="muted"> · today</span>}</h3>
+        <h2 className="day-title" aria-live="polite">{longDate(selectedDay.date)}{selectedDay.isToday && <span className="muted"> · today</span>}</h2>
         {/* Only today and earlier: a study date can't be in the future. */}
-        {onAdd && selectedDay.date <= today && (
+        {canAdd && selectedDay.date <= today && (
           <form className="day-add" onSubmit={addTopic} autoComplete="off">
             <input ref={nameRef} type="text" required maxLength={200}
               aria-label={`Add a topic studied on ${longDate(selectedDay.date)}`}
@@ -192,77 +187,26 @@ export function CalendarView({ topics, today, settings, onAdd, reviewing, onRevi
             <button type="submit" className="primary">Add</button>
           </form>
         )}
-        {selectedDay.entries.length === 0 ? (
+        {onThisDay.size === 0 && (
           <p className="empty">{selectedDay.date < today ? 'Nothing studied on this day.' : 'Nothing due on this day.'}</p>
-        ) : (
-          <ul>
-            {selectedDay.entries.map((entry, i) => (
-              <li key={`${entry.topicId}-${entry.kind}-${i}`}>
-                <Entry kind={entry.kind} name={entry.name} label={entryLabel(entry, selectedDay)} topic={entry.topic}
-                  {...reviewProps} />
-              </li>
-            ))}
-          </ul>
         )}
+        <TopicLists key={selectedDay.date} id={`day-${selectedDay.date}`} list={dayList} app={app} doneThatDay={doneThatDay} />
         {dueAhead && settings?.remindersOn && (
           <p className="hint">Reminder at {clockTime(settings.reminderTime)}</p>
         )}
         {coming.length > 0 && (
           <div className="review-early">
             <button type="button" aria-expanded={earlyOpen} onClick={() => {
-              if (earlyOpen && coming.some((t) => t.id === reviewing)) onReviewing(null);
+              if (earlyOpen && coming.some((topic) => topic.id === panel?.id)) setPanel(null);
               setEarlyOpen(!earlyOpen);
             }}>Review early ({coming.length})</button>
             <Collapse open={earlyOpen}>
-              <ul aria-label="Coming up">
-                {coming.map((topic) => (
-                  <li key={topic.id}>
-                    <Entry kind="due" name={topic.name} label={`Due ${relativeDays(topic.daysUntilDue ?? 0)}`} topic={topic}
-                      {...reviewProps} />
-                  </li>
-                ))}
-              </ul>
+              <TopicLists id="early" list={{ ...everything, due: [], pick: [], later: coming }} app={app} />
             </Collapse>
           </div>
         )}
       </div>
     </section>
-  );
-}
-
-interface EntryProps extends Pick<Props, 'today' | 'reviewing' | 'onReviewing' | 'drafts' | 'onDraft' | 'onRate'> {
-  kind: CalendarEntryDto['kind'];
-  name: string;
-  label: string;
-  /** The topic, if it can be reviewed from here. */
-  topic: TopicDto | null;
-}
-
-/** One line of the day detail, with its review panel when it can be reviewed. */
-function Entry({ kind, name, label, topic, today, reviewing, onReviewing, drafts, onDraft, onRate }: EntryProps) {
-  const open = topic !== null && reviewing === topic.id;
-  const started = topic !== null && hasDraft(drafts, topic.id);
-  return (
-    <>
-      <div className="entry-row">
-        <span className={`dot ${kind}`} aria-hidden="true" />
-        <span className="entry-name">{name}</span>
-        <span className="muted">{label}</span>
-        {topic && !open && (
-          <button type="button" className={topic.section === 'due' ? 'primary' : ''} data-review={topic.id}
-            aria-label={`${started ? 'Continue review of' : 'Review'} ${name}`} onClick={() => onReviewing(topic.id)}>
-            {started ? 'Continue review' : 'Review'}
-          </button>
-        )}
-      </div>
-      {topic && (
-        <Collapse open={open}>
-          <ReviewPanel topic={topic} today={today} onCancel={() => onReviewing(null)}
-            draft={drafts[topic.id] ?? ''} onDraft={(text) => onDraft(topic.id, text)}
-            onRate={(rating) => onRate(topic.id, rating)} />
-        </Collapse>
-      )}
-    </>
   );
 }
 
