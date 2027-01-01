@@ -11,36 +11,39 @@ export interface Draft {
   readonly rating: 'hard' | 'forgot' | null;
 }
 
-/** By topic id. */
+/** By `draftKey`. */
 export type Drafts = Readonly<Record<string, Draft>>;
+
+/** A review being logged on an earlier day has its own draft, beside the topic's usual one. */
+export const draftKey = (topicId: string, logDay?: string) => (logDay === undefined ? topicId : `${topicId}@${logDay}`);
 
 export const EMPTY_DRAFT: Draft = { recall: '', note: '', rating: null };
 
-export function hasDraft(drafts: Drafts, topicId: string): boolean {
-  return Object.hasOwn(drafts, topicId);
+export function hasDraft(drafts: Drafts, key: string): boolean {
+  return Object.hasOwn(drafts, key);
 }
 
-export function draftOf(drafts: Drafts, topicId: string): Draft {
-  return (hasDraft(drafts, topicId) && drafts[topicId]) || EMPTY_DRAFT;
+export function draftOf(drafts: Drafts, key: string): Draft {
+  return (hasDraft(drafts, key) && drafts[key]) || EMPTY_DRAFT;
 }
 
 /** The drafts with part of one changed. A draft with nothing in it is removed. */
-export function withDraft(drafts: Drafts, topicId: string, change: Partial<Draft>): Drafts {
-  const draft = { ...draftOf(drafts, topicId), ...change };
-  const { [topicId]: _old, ...rest } = drafts;
-  return draft.recall.trim() || draft.note.trim() || draft.rating ? { ...rest, [topicId]: draft } : rest;
+export function withDraft(drafts: Drafts, key: string, change: Partial<Draft>): Drafts {
+  const draft = { ...draftOf(drafts, key), ...change };
+  const { [key]: _old, ...rest } = drafts;
+  return draft.recall.trim() || draft.note.trim() || draft.rating ? { ...rest, [key]: draft } : rest;
 }
 
 /**
  * The drafts after undoing a review: what was written in it goes back, before
- * anything the user has written for the topic since.
+ * anything the user has written for it since.
  */
 export function withRestoredDraft(
-  drafts: Drafts, topicId: string, undone: { readonly recall: string | null; readonly note: string | null },
+  drafts: Drafts, key: string, undone: { readonly recall: string | null; readonly note: string | null },
 ): Drafts {
-  const since = draftOf(drafts, topicId);
+  const since = draftOf(drafts, key);
   const join = (before: string | null, after: string) => [before ?? '', after].filter((text) => text.trim()).join('\n\n');
-  return withDraft(drafts, topicId, { recall: join(undone.recall, since.recall), note: join(undone.note, since.note) });
+  return withDraft(drafts, key, { recall: join(undone.recall, since.recall), note: join(undone.note, since.note) });
 }
 
 /** Notes on past reviews being edited, by topic and place in its history. */

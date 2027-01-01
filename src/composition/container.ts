@@ -14,8 +14,10 @@ import { ExportTopics } from '../application/usecases/exportTopics';
 import { GetCalendarMonth } from '../application/usecases/getCalendarMonth';
 import { GetPastReviews } from '../application/usecases/getPastReviews';
 import { ChooseImportFile, ImportTopics } from '../application/usecases/importTopics';
+import { ListLoggableTopics } from '../application/usecases/listLoggableTopics';
 import { ListTopics } from '../application/usecases/listTopics';
 import { LoadTopics } from '../application/usecases/loadTopics';
+import { LogPastReview } from '../application/usecases/logPastReview';
 import { RenameTopic } from '../application/usecases/renameTopic';
 import { RestartTopic } from '../application/usecases/restartTopic';
 import { ReviewTopic } from '../application/usecases/reviewTopic';
@@ -98,6 +100,8 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       calendar: new GetCalendarMonth(workspace, clock),
       add: new AddTopic(workspace, clock, new RandomIdGenerator()),
       review: new ReviewTopic(workspace, clock),
+      loggable: new ListLoggableTopics(workspace, clock),
+      logReview: new LogPastReview(workspace, clock),
       pastReviews: new GetPastReviews(workspace, clock),
       deleteRecall: new DeleteRecall(workspace),
       setReviewNote: new SetReviewNote(workspace),

@@ -7,6 +7,8 @@ Notable changes to Relearn are recorded here. The format follows
 
 ### Added
 
+- Log a review you did on an earlier day: select the day in the calendar, then
+  **Log a review**. The next date counts from that day.
 - Scroll between months in the calendar, so the end of one month and the start
   of the next can be seen together. The empty cells at a month's edges show the
   neighboring month's dates, faded; click one to go to that day.

@@ -8,8 +8,10 @@ import { DeleteRecall } from '../../src/application/usecases/deleteRecall';
 import { DeleteTopic } from '../../src/application/usecases/deleteTopic';
 import { GetCalendarMonth } from '../../src/application/usecases/getCalendarMonth';
 import { GetPastReviews } from '../../src/application/usecases/getPastReviews';
+import { ListLoggableTopics } from '../../src/application/usecases/listLoggableTopics';
 import { ListTopics } from '../../src/application/usecases/listTopics';
 import { LoadTopics } from '../../src/application/usecases/loadTopics';
+import { LogPastReview } from '../../src/application/usecases/logPastReview';
 import { RenameTopic } from '../../src/application/usecases/renameTopic';
 import { ReviewTopic } from '../../src/application/usecases/reviewTopic';
 import { SetNextDate } from '../../src/application/usecases/setNextDate';
@@ -126,6 +128,43 @@ describe('reviewing early', () => {
     });
     await new UndoLastChange(workspace).execute();
     expect(repo.saved.find((t) => t.id === 'a')).toEqual(before);
+  });
+});
+
+describe('logging a past review', () => {
+  const loggable = (day: string, query = '') => new ListLoggableTopics(workspace, clock).execute({ day: d(day), query });
+
+  test('offers the topics not studied since, with what each rating would give from that day', () => {
+    const { list, unavailable } = loggable('2027-01-18');
+    expect([list.due.map((t) => t.id), list.pick, list.later]).toEqual([['a'], [], []]);
+    expect(list.due[0]).toMatchObject({
+      reviewIsEarly: true, ratingOutcomes: { forgot: '2027-01-19', hard: '2027-01-21', good: '2027-01-21' },
+    });
+    expect(unavailable).toEqual([
+      { topicId: 'c', name: 'Enzymes', problem: 'done-since', lastReviewed: '2027-01-19' },
+      { topicId: 'b', name: 'Mitosis', problem: 'needs-date', lastReviewed: '2027-01-01' },
+    ]);
+    expect(loggable('2027-01-18', 'enz')).toMatchObject({ list: { due: [], later: [] }, unavailable: [{ topicId: 'c' }] });
+  });
+
+  test('saves what the list said, shows on that day, and undo restores everything', async () => {
+    const log = await new LogPastReview(workspace, clock).execute({ id: 'a', rating: 'forgot', day: d('2027-01-18'), note: 'ATP' });
+    expect(log).toEqual({
+      kind: 'reviewed', topicId: 'a', name: 'Photosynthesis', rating: 'forgot', due: '2027-01-19', recall: null, note: 'ATP',
+      loggedOn: '2027-01-18',
+    });
+    const days = new GetCalendarMonth(workspace, clock).execute().days;
+    expect(days[17]?.entries).toEqual([{ topicId: 'a', name: 'Photosynthesis', kind: 'forgot' }]);
+    expect(await new UndoLastChange(workspace).execute())
+      .toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: 'ATP', loggedOn: '2027-01-18' } });
+    expect(repo.saved).toEqual(seed);
+  });
+
+  test('refused days save nothing', async () => {
+    const log = (day: string) => new LogPastReview(workspace, clock).execute({ id: 'a', rating: 'good', day: d(day) });
+    await expect(log('2027-01-16')).rejects.toThrow(/after that day/);
+    await expect(log('2027-01-21')).rejects.toThrow(/future/);
+    expect(repo.saves).toBe(0);
   });
 });
 

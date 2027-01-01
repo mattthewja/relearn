@@ -9,7 +9,10 @@ export class UndoLastChange {
     const undone = await this.workspace.undo();
     if (!undone) return null;
     const review = undone.kind === 'reviewed'
-      ? { topicId: undone.topicId, recall: undone.recall, note: undone.note } : null;
+      ? {
+        topicId: undone.topicId, recall: undone.recall, note: undone.note,
+        ...(undone.loggedOn === undefined ? {} : { loggedOn: undone.loggedOn }),
+      } : null;
     return { kind: 'undone', review };
   }
 }

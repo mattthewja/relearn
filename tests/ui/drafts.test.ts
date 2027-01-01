@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { draftOf, EMPTY_DRAFT, hasDraft, withDraft, withNoteEdit, withRestoredDraft } from '../../src/ui/drafts';
+import { draftKey, draftOf, EMPTY_DRAFT, hasDraft, withDraft, withNoteEdit, withRestoredDraft } from '../../src/ui/drafts';
 
 const draft = (part: object) => ({ ...EMPTY_DRAFT, ...part });
 
@@ -31,6 +31,12 @@ test('undoing a review puts its text back, without losing anything written since
   expect(withRestoredDraft({ a: draft({ recall: 'ATP', note: 'steps' }) }, 'a', { recall: 'Krebs', note: 'order' }))
     .toEqual({ a: draft({ recall: 'Krebs\n\nATP', note: 'order\n\nsteps' }) });
   expect(withRestoredDraft({}, 'a', { recall: null, note: null })).toEqual({});
+});
+
+test('a review logged on an earlier day has its own draft', () => {
+  const drafts = withDraft(withDraft({}, draftKey('a'), { recall: 'Krebs' }), draftKey('a', '2027-01-18'), { note: 'ATP' });
+  expect(draftOf(drafts, 'a')).toEqual(draft({ recall: 'Krebs' }));
+  expect(hasDraft(drafts, draftKey('a', '2027-01-17'))).toBe(false);
 });
 
 test('a topic without a draft has none, whatever its id', () => {

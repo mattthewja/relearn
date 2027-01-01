@@ -65,7 +65,11 @@ topics done or due that day, so every card action works there. The cards also
 say what was done that day. Never build separate calendar versions of them.
 Days with something due show the reminder time; today also has a Review early
 button that lists every other coming topic. Today and earlier days also have a
-field to add a topic studied that day. History starts when it was added; older data has none.
+field to add a topic studied that day. Earlier days have a Log a review button
+(`LogReview`): a search and the same cards, which record a review on that day
+(`logReview`) with the usual rules, counted from it. It has no recall box, only
+the note. Topics studied or reviewed after that day, or waiting for a picked
+date, can't be chosen and are listed with the reason. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per

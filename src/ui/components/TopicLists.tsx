@@ -12,13 +12,15 @@ interface Props {
   nothingDueText?: string;
   /** What was done on the day being looked at, by topic id. */
   doneThatDay?: DoneByTopic;
+  /** Reviews are logged on this day instead of made now. */
+  logDay?: string;
 }
 
 export type DoneByTopic = ReadonlyMap<string, readonly CalendarEntryDto['kind'][]>;
 
 /** The three lists of topic cards, for Lists and for a day in the calendar. */
-export function TopicLists({ id, list, app, nothingDueText, doneThatDay }: Props) {
-  const shared = { today: list.today, app, ...(doneThatDay ? { doneThatDay } : {}) };
+export function TopicLists({ id, list, app, nothingDueText, doneThatDay, logDay }: Props) {
+  const shared = { today: list.today, app, ...(doneThatDay ? { doneThatDay } : {}), ...(logDay ? { logDay } : {}) };
   return (
     <LayoutGroup id={id}>
       <TopicSection title="Due now" topics={list.due} {...shared} {...(nothingDueText ? { emptyText: nothingDueText } : {})} />

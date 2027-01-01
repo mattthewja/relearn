@@ -3,7 +3,7 @@
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE } from '../domain/schedule';
 import {
-  currentNote, isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type Rating, type Section, type Topic,
+  currentNote, isEarlyReview, lastRecall, RATINGS, reviewTopic, sectionOf, type HistoryResult, type LogProblem, type Rating, type Section, type Topic,
 } from '../domain/topic';
 import type { Theme } from './settings';
 
@@ -20,9 +20,9 @@ export interface TopicDto {
   /** Days from today to the due date: 0 today, negative when late, null if no date. */
   readonly daysUntilDue: number | null;
   readonly section: Section;
-  /** True if a review today would be early, so Good repeats the current step. */
+  /** True if a review today, or on the day being logged, is early, so Good repeats the current step. */
   readonly reviewIsEarly: boolean;
-  /** The next due date each rating would give today (null = pick a date). Null while the user has to pick a date. */
+  /** The next due date each rating would give today, or on the day being logged (null = pick a date). Null while the user has to pick a date. */
   readonly ratingOutcomes: Readonly<Record<Rating, string | null>> | null;
   /** What the user wrote most recently in an earlier review, to compare with. */
   readonly lastRecall: { readonly date: string; readonly text: string } | null;
@@ -58,6 +58,20 @@ export interface TopicListDto {
   readonly canUndo: boolean;
 }
 
+/** The topics a review on an earlier day can be logged for, and the others with the reason. */
+export interface LoggableTopicsDto {
+  readonly list: TopicListDto;
+  readonly unavailable: readonly UnavailableTopicDto[];
+}
+
+export interface UnavailableTopicDto {
+  readonly topicId: string;
+  readonly name: string;
+  /** done-since: studied or reviewed after that day. needs-date: the user has to pick its next date first. */
+  readonly problem: LogProblem;
+  readonly lastReviewed: string;
+}
+
 /** One mark on a calendar day: something done that day, or a review due. */
 export interface CalendarEntryDto {
   readonly topicId: string;
@@ -91,6 +105,8 @@ export type ChangeDto =
   | {
     readonly kind: 'reviewed'; readonly topicId: string; readonly name: string; readonly rating: Rating;
     readonly due: string | null; readonly recall: string | null; readonly note: string | null;
+    /** The day it was logged on, when that isn't simply a review made now. */
+    readonly loggedOn?: string;
   }
   | { readonly kind: 'date-set'; readonly name: string; readonly due: string }
   | { readonly kind: 'restarted'; readonly name: string; readonly due: string }
@@ -102,7 +118,9 @@ export type ChangeDto =
   /** review: when a review was undone, which topic it was of and what had been written in it. */
   | {
     readonly kind: 'undone';
-    readonly review: { readonly topicId: string; readonly recall: string | null; readonly note: string | null } | null;
+    readonly review: {
+      readonly topicId: string; readonly recall: string | null; readonly note: string | null; readonly loggedOn?: string;
+    } | null;
   };
 
 /** add: only topics the user doesn't have; theirs stay as they are. replace: the file's topics instead of theirs. */
@@ -147,7 +165,8 @@ export interface AboutDto {
   readonly dataFolder: string;
 }
 
-export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
+/** `reviewDay`: the day a review would be recorded on, if not today. */
+export function toTopicDto(topic: Topic, today: LocalDate, reviewDay = today): TopicDto {
   const section = sectionOf(topic, today);
   return {
     id: topic.id,
@@ -159,9 +178,9 @@ export function toTopicDto(topic: Topic, today: LocalDate): TopicDto {
     due: topic.due,
     daysUntilDue: topic.due === null ? null : daysBetween(today, topic.due),
     section,
-    reviewIsEarly: isEarlyReview(topic, today),
+    reviewIsEarly: isEarlyReview(topic, reviewDay),
     ratingOutcomes: section !== 'pick'
-      ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, today).due])) as Record<Rating, string | null>
+      ? Object.fromEntries(RATINGS.map((r) => [r, reviewTopic(topic, r, reviewDay).due])) as Record<Rating, string | null>
       : null,
     lastRecall: lastRecall(topic),
     workOn: currentNote(topic),

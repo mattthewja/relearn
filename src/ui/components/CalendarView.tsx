@@ -5,6 +5,7 @@ import type { Relearn } from '../hooks/useRelearn';
 import { monthAt, monthIndexOf, type MonthIndex } from '../months';
 import { CalendarMonths } from './CalendarMonths';
 import { Collapse } from './Collapse';
+import { LogReview } from './LogReview';
 import { TopicLists } from './TopicLists';
 
 interface Props {
@@ -23,6 +24,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
   // Kept here so a typed name survives picking another day.
   const [newName, setNewName] = useState('');
   const [earlyOpen, setEarlyOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -52,18 +54,19 @@ export function CalendarView({ app, list, canAdd }: Props) {
 
   // When part of a card closes, keep the keyboard where the user was: on the
   // card, or on the selected day if the topic has left this day.
-  const openId = panel?.id ?? null;
-  const lastOpen = useRef(openId);
+  const lastOpen = useRef(panel);
   useEffect(() => {
     const closed = lastOpen.current;
-    lastOpen.current = openId;
-    if (closed === null || openId !== null) return;
+    lastOpen.current = panel;
+    if (closed === null || panel !== null) return;
     const active = document.activeElement;
     const wasInside = active?.closest('li.topic') && !active.closest('.topic-row');
     if (active && active !== document.body && !wasInside) return;
-    const stillShown = onThisDay.has(closed) || (earlyOpen && coming.some((topic) => topic.id === closed));
-    const card = stillShown && [...detailRef.current?.querySelectorAll<HTMLElement>('[data-topic]') ?? []]
-      .find((el) => el.dataset.topic === closed);
+    const stillShown = onThisDay.has(closed.id) || closed.logDay || (earlyOpen && coming.some((topic) => topic.id === closed.id));
+    const cards = stillShown ? [...detailRef.current?.querySelectorAll<HTMLElement>('[data-topic]') ?? []]
+      .filter((el) => el.dataset.topic === closed.id) : [];
+    // The list for logging comes last, and can show a topic that is also in the day's own lists.
+    const card = closed.logDay ? cards.at(-1) : cards[0];
     const target = (card && card.querySelector<HTMLElement>('.topic-row button'))
       || gridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     target?.focus();
@@ -73,7 +76,10 @@ export function CalendarView({ app, list, canAdd }: Props) {
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const selectDay = useCallback((date: string) => {
-    if (date !== selectedRef.current) setPanel(null);
+    if (date !== selectedRef.current) {
+      setPanel(null);
+      setLogOpen(false);
+    }
     setSelected(date);
   }, [setPanel]);
 
@@ -117,8 +123,18 @@ export function CalendarView({ app, list, canAdd }: Props) {
         {dueAhead && settings?.remindersOn && (
           <p className="hint">Reminder at {clockTime(settings.reminderTime)}</p>
         )}
+        {/* Today's topics are reviewed from the lists, or early. */}
+        {selectedDay.date < today && everything.total > 0 && (
+          <div className="more-topics">
+            <button type="button" aria-expanded={logOpen} onClick={() => {
+              if (panel?.logDay) setPanel(null);
+              setLogOpen(!logOpen);
+            }}>Log a review</button>
+            <Collapse open={logOpen}><LogReview key={selectedDay.date} day={selectedDay.date} app={app} /></Collapse>
+          </div>
+        )}
         {coming.length > 0 && (
-          <div className="review-early">
+          <div className="more-topics">
             <button type="button" aria-expanded={earlyOpen} onClick={() => {
               if (earlyOpen && coming.some((topic) => topic.id === panel?.id)) setPanel(null);
               setEarlyOpen(!earlyOpen);
