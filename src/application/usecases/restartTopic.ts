@@ -10,7 +10,7 @@ export class RestartTopic {
   execute({ id }: { readonly id: TopicId }): Promise<ChangeDto> {
     return this.workspace.mutate((topics) => {
       const updated = restartTopic(this.workspace.find(id), this.clock.today());
-      return { topics: replaceTopic(topics, updated), result: { kind: 'restarted', name: updated.name, due: updated.due! } };
+      return { topics: replaceTopic(topics, updated), result: { kind: 'restarted', name: updated.name, due: updated.due } };
     });
   }
 }

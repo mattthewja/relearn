@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { DomainError } from '../../src/domain/errors';
 import { parseLocalDate as d } from '../../src/domain/localDate';
-import { dueFor, LAST_STAGE } from '../../src/domain/schedule';
+import { dateAfter, dueFor, LAST_STAGE, type Wait, type WaitUnit } from '../../src/domain/schedule';
 import {
-  createTopic, currentNote, isEarlyReview, lastRecall, logProblem, logReview, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, setReviewNote,
+  canLogReview, createTopic, currentNote, isEarlyReview, lastRecall, logReview, removeRecall, renameTopic, restartTopic, reviewTopic, sectionOf, setNextDate, setNotes, setReviewNote, suggestedWait,
   validateTopics, type Topic,
 } from '../../src/domain/topic';
 
@@ -19,6 +19,25 @@ describe('schedule', () => {
     expect(dueFor(3, d('2027-01-16'))).toBe('2027-02-16');
     expect(LAST_STAGE).toBe(4);
     expect(dueFor(4, d('2027-01-16'))).toBeNull();
+  });
+});
+
+describe('dateAfter', () => {
+  const after = (day: string, count: number, unit: WaitUnit) => dateAfter(d(day), { count, unit });
+
+  test('counts days, weeks, months and years, ending on the last day of a shorter month', () => {
+    expect(after('2027-01-31', 1, 'days')).toBe('2027-02-01');
+    expect(after('2027-01-31', 2, 'weeks')).toBe('2027-02-14');
+    expect(after('2027-01-31', 1, 'months')).toBe('2027-02-28');
+    expect(after('2028-02-29', 1, 'years')).toBe('2029-02-28');
+  });
+
+  test('takes 1 day to 10 years', () => {
+    expect(after('2027-01-15', 10, 'years')).toBe('2037-01-15');
+    expect(after('2027-01-15', 120, 'months')).toBe('2037-01-15');
+    for (const [count, unit] of [[0, 'days'], [-1, 'weeks'], [1.5, 'months'], [NaN, 'days'], [11, 'years'], [4000, 'days'], [1e9, 'years']] as const) {
+      expect(() => after('2027-01-15', count, unit)).toThrow(DomainError);
+    }
   });
 });
 
@@ -45,8 +64,8 @@ describe('reviewTopic', () => {
     expect([t.stage, t.due]).toEqual([2, '2027-01-31']);
     t = reviewTopic(t, 'good', d('2027-01-31'));
     expect([t.stage, t.due]).toEqual([3, '2027-02-28']);
-    t = reviewTopic(t, 'good', d('2027-02-28'));
-    expect([t.stage, t.due]).toEqual([4, null]);
+    t = reviewTopic(t, 'good', d('2027-02-28'), {}, { count: 6, unit: 'weeks' });
+    expect([t.stage, t.due]).toEqual([4, '2027-04-11']);
   });
 
   test('hard repeats the same step', () => {
@@ -59,10 +78,20 @@ describe('reviewTopic', () => {
     expect(reviewTopic(topic({ stage: 4, due: d('2027-05-01') }), 'forgot', d('2027-05-01')).due).toBe('2027-05-02');
   });
 
-  test('after the fixed steps, good and hard ask for a date', () => {
+  test('after the fixed steps, good and hard need a wait', () => {
     const t = topic({ stage: 4, due: d('2027-05-01') });
-    expect(reviewTopic(t, 'good', d('2027-05-01')).due).toBeNull();
-    expect(reviewTopic(t, 'hard', d('2027-05-01')).due).toBeNull();
+    for (const rating of ['good', 'hard'] as const) {
+      expect(() => reviewTopic(t, rating, d('2027-05-01'))).toThrow(/Choose when/);
+      expect(reviewTopic(t, rating, d('2027-05-01'), {}, { count: 3, unit: 'months' })).toMatchObject({ stage: 4, due: '2027-08-01' });
+    }
+    // The good that finishes the steps needs one too, but not an early one: that repeats the month.
+    const last = topic({ stage: 3, due: d('2027-02-10') });
+    expect(() => reviewTopic(last, 'good', d('2027-02-10'))).toThrow(/Choose when/);
+    expect(reviewTopic(last, 'good', d('2027-02-09'))).toMatchObject({ stage: 3, due: '2027-03-09' });
+  });
+
+  test('a fixed step ignores a wait', () => {
+    expect(reviewTopic(topic(), 'good', d('2027-01-13'), {}, { count: 1, unit: 'years' }).due).toBe('2027-01-20');
   });
 
   test('early: good and hard repeat the step from the review day', () => {
@@ -79,12 +108,12 @@ describe('reviewTopic', () => {
     expect([r.stage, r.due]).toEqual([0, '2027-01-13']);
   });
 
-  test('early after the fixed steps: good and hard ask for a date, forgot starts over', () => {
+  test('early after the fixed steps: good and hard need a wait, forgot starts over', () => {
     const t = topic({ stage: 4, due: d('2027-05-01') });
     expect(isEarlyReview(t, d('2027-03-01'))).toBe(true);
     for (const rating of ['good', 'hard'] as const) {
-      const r = reviewTopic(t, rating, d('2027-03-01'));
-      expect([r.stage, r.due]).toEqual([4, null]);
+      const r = reviewTopic(t, rating, d('2027-03-01'), {}, { count: 1, unit: 'months' });
+      expect([r.stage, r.due]).toEqual([4, '2027-04-01']);
     }
     const r = reviewTopic(t, 'forgot', d('2027-03-01'));
     expect([r.stage, r.due]).toEqual([0, '2027-03-02']);
@@ -99,7 +128,6 @@ describe('reviewTopic', () => {
     const postponed = topic({ due: d('2027-02-10') });
     expect(isEarlyReview(postponed, d('2027-01-12'))).toBe(true);
     expect(reviewTopic(postponed, 'good', d('2027-01-20'))).toMatchObject({ stage: 2, due: '2027-01-27' });
-    expect(isEarlyReview(topic({ stage: 4, due: null }), d('2027-01-12'))).toBe(false);
   });
 
   test('never changes the original', () => {
@@ -139,27 +167,49 @@ describe('logReview', () => {
   test('is allowed on the day of the latest study or review, and today, but not before or later', () => {
     expect(logReview(topic(), 'hard', d('2027-01-10'), today).last).toBe('2027-01-10');
     expect(logReview(topic(), 'hard', today, today).last).toBe(today);
-    expect(logProblem(topic(), d('2027-01-09'))).toBe('done-since');
+    expect(canLogReview(topic(), d('2027-01-09'))).toBe(false);
     expect(() => logReview(topic(), 'good', d('2027-01-09'), today)).toThrow(/after that day/);
     expect(() => logReview(topic(), 'good', d('2027-01-21'), today)).toThrow(/future/);
   });
+});
 
-  test('is refused while the next date has to be picked', () => {
-    expect(() => logReview(topic({ stage: 4, due: null }), 'good', d('2027-01-13'), today)).toThrow(/next date/);
+describe('suggestedWait', () => {
+  const reviewed = (last: string, day: string, rating: 'good' | 'hard', stage: 3 | 4 = 4) =>
+    suggestedWait(topic({ stage, last: d(last), due: d(day) }), rating, d(day))?.count;
+
+  test('doubles with each Good on time: 2, 4, 8, then 12 months', () => {
+    let t = topic({ stage: 3, last: d('2027-01-31'), due: d('2027-02-28') });
+    const waits: Wait[] = [];
+    for (let i = 0; i < 5; i++) {
+      const wait = suggestedWait(t, 'good', t.due)!;
+      waits.push(wait);
+      t = reviewTopic(t, 'good', t.due, {}, wait);
+    }
+    expect(waits.map((w) => w.count)).toEqual([2, 4, 8, 12, 12]);
+    expect(new Set(waits.map((w) => w.unit))).toEqual(new Set(['months']));
+  });
+
+  test('is the same time again after Hard', () => {
+    expect(reviewed('2027-01-15', '2027-03-15', 'hard')).toBe(2);
+    expect(reviewed('2027-01-15', '2027-09-15', 'hard')).toBe(8);
+  });
+
+  test('a late review counts the time that really passed, and it stays between 1 month and 1 year', () => {
+    expect(reviewed('2027-01-15', '2027-03-01', 'good', 3)).toBe(3);
+    expect(reviewed('2027-02-15', '2027-02-15', 'good')).toBe(1);
+    expect(reviewed('2024-02-15', '2027-02-15', 'hard')).toBe(12);
+  });
+
+  test('is only offered where the user chooses', () => {
+    expect(suggestedWait(topic(), 'good', d('2027-01-13'))).toBeNull();
+    expect(suggestedWait(topic({ stage: 3 }), 'hard', d('2027-02-10'))).toBeNull();
+    expect(suggestedWait(topic({ stage: 4 }), 'forgot', d('2027-02-10'))).toBeNull();
   });
 });
 
-describe('setNextDate', () => {
-  test('a picked date must be after today', () => {
-    const t = topic({ stage: 4, due: null });
-    expect(() => setNextDate(t, d('2027-02-01'), d('2027-02-01'))).toThrow(DomainError);
-    expect(setNextDate(t, d('2027-02-02'), d('2027-02-01')).due).toBe('2027-02-02');
-  });
-
-  test('a changed date can be today but not earlier', () => {
-    expect(setNextDate(topic(), d('2027-01-12'), d('2027-01-12')).due).toBe('2027-01-12');
-    expect(() => setNextDate(topic(), d('2027-01-11'), d('2027-01-12'))).toThrow(DomainError);
-  });
+test('a changed next date can be today but not earlier', () => {
+  expect(setNextDate(topic(), d('2027-01-12'), d('2027-01-12')).due).toBe('2027-01-12');
+  expect(() => setNextDate(topic(), d('2027-01-11'), d('2027-01-12'))).toThrow(DomainError);
 });
 
 test('restart goes back to the 1-day step from today', () => {
@@ -177,7 +227,6 @@ test('sections', () => {
   const today = d('2027-01-20');
   expect(sectionOf(topic({ due: d('2027-01-13') }), today)).toBe('due');
   expect(sectionOf(topic({ due: today }), today)).toBe('due');
-  expect(sectionOf(topic({ due: null }), today)).toBe('pick');
   expect(sectionOf(topic({ due: d('2027-01-22') }), today)).toBe('later');
 });
 
@@ -274,6 +323,17 @@ describe('validateTopics', () => {
     expect(validateTopics([])).toEqual([]);
     expect(validateTopics([{ id: 't1', name: 'A', last: '2027-01-16', stage: 0, due: '2027-01-17' }])).toHaveLength(1);
     expect(validateTopics([{ ...topic(), history: [{ date: '2027-01-10', result: 'hard' }] }])).toHaveLength(1);
+  });
+
+  test('a topic saved up to 0.4.0 without a next date gets the one that would be suggested', () => {
+    const load = (over: object) => validateTopics([{ id: 'a', name: 'A', last: '2027-02-15', stage: 4, due: null, ...over }])[0]!;
+    const history = (before: string, result: string) => [{ date: before, result: 'good' }, { date: '2027-02-15', result }];
+    expect(load({}).due).toBe('2027-03-15');
+    expect(load({ history: [{ date: '2027-02-15', result: 'good' }] }).due).toBe('2027-04-15');
+    expect(load({ history: history('2026-12-15', 'good') })).toEqual({
+      id: 'a', name: 'A', last: '2027-02-15', stage: 4, due: '2027-06-15', history: history('2026-12-15', 'good'),
+    });
+    expect(load({ history: history('2026-12-15', 'hard') }).due).toBe('2027-04-15');
   });
 
   test('names the first problem', () => {

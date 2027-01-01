@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import type { CalendarEntryDto, TopicDto } from '../../application/dto';
 import { draftKey, draftOf, hasDraft } from '../drafts';
-import { KIND_LABELS, nextDay, relativeDays, reviewName, shortDate } from '../format';
+import { KIND_LABELS, relativeDays, reviewName, shortDate } from '../format';
 import type { OpenPanel, Relearn } from '../hooks/useRelearn';
 import { ActionsMenu } from './ActionsMenu';
 import { Collapse } from './Collapse';
@@ -21,9 +21,7 @@ interface Props {
 }
 
 function Meta({ topic, today }: { topic: TopicDto; today: string }) {
-  if (topic.section === 'pick') return <>Reviewed {shortDate(topic.lastReviewed, today)}. All fixed steps done.</>;
-  const due = topic.due!;
-  const days = topic.daysUntilDue!;
+  const { due, daysUntilDue: days } = topic;
   if (topic.section === 'due') {
     const when = days === 0 ? 'Due today' : `Due ${shortDate(due, today)}`;
     const late = -days;
@@ -72,7 +70,7 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
           {topic.workOn && !open('review') && <div className="topic-notes work-on">Work on: {topic.workOn}</div>}
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
-        {topic.section !== 'pick' && !open('review') && (
+        {!open('review') && (
           <motion.button type="button" className={topic.section === 'due' ? 'primary' : ''}
             aria-label={`${started ? 'Continue review of' : logDay ? 'Log review of' : 'Review'} ${topic.name}`} whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
             {started ? 'Continue review' : reviewText}
@@ -81,11 +79,6 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
         <button type="button" className="link" title="More actions" aria-label={`More actions for ${topic.name}`}
           aria-expanded={menuOpen} onClick={() => (menuOpen ? close() : show('menu'))}>⋯</button>
       </div>
-
-      {topic.section === 'pick' && !open('date') && (
-        <DateEditor mode="pick" min={nextDay(today)} initial="" buttonText="Set date"
-          onSave={(date) => change(() => topics.setNextDate(topic.id, date))} />
-      )}
 
       <Collapse open={menuOpen}>
         <ActionsMenu topic={topic}
@@ -97,17 +90,18 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
           onDelete={() => change(() => topics.remove(topic.id))} />
       </Collapse>
       <Collapse open={open('date')}>
-        <DateEditor mode="change" min={today} initial={topic.due ?? ''} buttonText="Save" onCancel={close}
+        <DateEditor min={today} initial={topic.due} onCancel={close}
           onSave={(date) => change(() => topics.setNextDate(topic.id, date))} />
       </Collapse>
       <Collapse open={open('notes')}>
         <NotesEditor initial={topic.notes ?? ''} onCancel={close}
           onSave={(notes) => change(() => topics.setNotes(topic.id, notes))} />
       </Collapse>
-      <Collapse open={open('review') && topic.section !== 'pick'}>
+      <Collapse open={open('review')}>
         <ReviewPanel topic={topic} today={today} onCancel={close}
           draft={draftOf(drafts, key)} onDraft={(part) => app.setDraft(key, part)}
-          onRate={(rating) => void app.rate(topic.id, rating, logDay)} {...(logDay ? { logDay } : {})} />
+          waitEnds={(wait) => topics.waitEnds(logDay ?? today, wait)}
+          onRate={(rating, wait) => void app.rate(topic.id, rating, wait, logDay)} {...(logDay ? { logDay } : {})} />
       </Collapse>
     </motion.li>
   );

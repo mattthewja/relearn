@@ -25,6 +25,12 @@ test('a chosen rating alone is a draft, and going back keeps the note', () => {
   expect(withDraft(noted, 'a', EMPTY_DRAFT)).toEqual({});
 });
 
+test('a changed wait is kept with its rating', () => {
+  const chosen = withDraft({}, 'a', { rating: 'good', wait: { count: '3', unit: 'weeks' } });
+  expect(draftOf(chosen, 'a').wait).toEqual({ count: '3', unit: 'weeks' });
+  expect(withDraft(chosen, 'a', { rating: null, wait: null })).toEqual({});
+});
+
 test('undoing a review puts its text back, without losing anything written since', () => {
   expect(withRestoredDraft({ b: draft({ recall: 'Bayes' }) }, 'a', { recall: 'Krebs', note: null }))
     .toEqual({ a: draft({ recall: 'Krebs' }), b: draft({ recall: 'Bayes' }) });

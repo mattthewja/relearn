@@ -12,24 +12,22 @@ export interface ListTopicsInput {
 }
 
 const byName = (a: TopicDto, b: TopicDto) => a.name.localeCompare(b.name);
-const byDue = (a: TopicDto, b: TopicDto) => (a.due ?? '').localeCompare(b.due ?? '') || byName(a, b);
-const byLastReviewed = (a: TopicDto, b: TopicDto) => a.lastReviewed.localeCompare(b.lastReviewed) || byName(a, b);
+const byDue = (a: TopicDto, b: TopicDto) => a.due.localeCompare(b.due) || byName(a, b);
 
 export const nameMatches = (query: string) => {
   const needle = query.trim().toLowerCase();
   return (topic: Topic) => !needle || topic.name.toLowerCase().includes(needle);
 };
 
-/** Sort topics into the three lists. */
-export function inLists(dtos: readonly TopicDto[]): Pick<TopicListDto, 'due' | 'pick' | 'later'> {
+/** Sort topics into the two lists. */
+export function inLists(dtos: readonly TopicDto[]): Pick<TopicListDto, 'due' | 'later'> {
   return {
     due: dtos.filter((t) => t.section === 'due').sort(byDue),
-    pick: dtos.filter((t) => t.section === 'pick').sort(byLastReviewed),
     later: dtos.filter((t) => t.section === 'later').sort(byDue),
   };
 }
 
-/** The three lists: due now, waiting for a date, and coming up. */
+/** The two lists: due now and coming up. */
 export class ListTopics {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 

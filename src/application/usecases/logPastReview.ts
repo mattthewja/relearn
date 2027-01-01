@@ -1,4 +1,5 @@
 import type { LocalDate } from '../../domain/localDate';
+import type { Wait } from '../../domain/schedule';
 import { logReview, type Rating, type TopicId } from '../../domain/topic';
 import type { ChangeDto } from '../dto';
 import type { Clock } from '../ports';
@@ -12,15 +13,17 @@ export interface LogPastReviewInput {
   readonly day: LocalDate;
   /** What to work on. */
   readonly note?: string;
+  /** When to review next, needed once the fixed steps are done. Counts from `day`. */
+  readonly wait?: Wait;
 }
 
 /** Record a review the user did on an earlier day, away from Relearn. */
 export class LogPastReview {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 
-  execute({ id, rating, day, note }: LogPastReviewInput): Promise<ChangeDto> {
+  execute({ id, rating, day, note, wait }: LogPastReviewInput): Promise<ChangeDto> {
     return this.workspace.mutate((topics) => {
-      const updated = logReview(this.workspace.find(id), rating, day, this.clock.today(), note);
+      const updated = logReview(this.workspace.find(id), rating, day, this.clock.today(), note, wait);
       return {
         topics: replaceTopic(topics, updated),
         result: {

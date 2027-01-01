@@ -28,22 +28,26 @@ Scheduling:
    still running: if the user postponed the date by hand and that wait has
    passed, Good moves on (`isEarlyReview`).
 3. Each interval counts from the day the review was done, not the day it was due.
-4. After the 1-month review the user picks the next date (Good or Hard), and
-   is asked again at every later review. Until a date is picked the topic
-   sits under "Pick the next date".
+4. The Good that finishes the 1-month step, and every later Good or Hard, can't be
+   saved without a wait: a number of days, weeks, months or years, up to 10 years.
+   One is suggested (`suggestedWait`): after Good twice the time since the last
+   review, after Hard the same time, in whole months from 1 to 12. So a topic
+   always has a next date. Topics saved without one (up to 0.4.0) get it when
+   loading (`withDate`).
 5. One month is the same day next month, or that month's last day if it is
    shorter (Jan 31 → Feb 28 or 29).
 
-Screen: three lists (Due now, Pick the next date, Coming up); add, rename,
+Screen: two lists (Due now, Coming up); add, rename,
 notes, change next date, restart at 1 day, delete, undo, search. Review opens
 a panel with a box for writing down what the user remembers, a button to show
 the topic's notes, what to work on and what was written last time (hidden until
 asked for, so recalling doesn't turn into reading), and the three ratings. Good
-saves at once. Hard and Forgot first ask for an optional note on what to work on;
-Enter saves with or without one. The latest review's note shows on the card until
+saves at once, unless a wait has to be chosen. Hard and Forgot first ask for an
+optional note on what to work on. The wait is asked for in the same step, with
+the suggestion filled in; Enter saves. The latest review's note shows on the card until
 the next review (`currentNote`). Rating always saves
 the text with the review; there is no setting for it. Closing the panel keeps
-the text, the note and the chosen rating as the topic's draft, in memory, until
+the text, the note, the chosen rating and wait as the topic's draft, in memory, until
 it is saved. Undoing a review puts its text and note back as the draft.
 
 Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
@@ -58,9 +62,8 @@ stay predictable. Scrolling and the arrows never change the picked day; Today
 does. Cells outside a month show faded dates without dots. Past days show
 what was done, from each topic's `history`: Good green, Hard amber, Forgot
 red, Studied (added or restarted) blue. Reviews waiting show as rings on
-their due date, or on today when late. Topics waiting for a picked date are
-not shown as rings. The calendar is a filter: selecting a day shows the same
-three lists and topic cards as Lists (the shared `TopicLists`), with only the
+their due date, or on today when late. The calendar is a filter: selecting a day shows the same
+lists and topic cards as Lists (the shared `TopicLists`), with only the
 topics done or due that day, so every card action works there. The cards also
 say what was done that day. Never build separate calendar versions of them.
 Days with something due show the reminder time; today also has a Review early
@@ -68,8 +71,8 @@ button that lists every other coming topic. Today and earlier days also have a
 field to add a topic studied that day. Earlier days have a Log a review button
 (`LogReview`): a search and the same cards, which record a review on that day
 (`logReview`) with the usual rules, counted from it. It has no recall box, only
-the note. Topics studied or reviewed after that day, or waiting for a picked
-date, can't be chosen and are listed with the reason. History starts when it was added; older data has none.
+the note. Topics studied or reviewed after that day can't be chosen and are
+listed with the reason. History starts when it was added; older data has none.
 
 Desktop: closing the window hides it to the tray (menu: Open, Quit); starts at
 sign-in hidden, with a setting to turn that off; at most one notification per
@@ -166,8 +169,8 @@ Rules:
 }
 ```
 
-`stage` is the number of fixed steps finished (0–4). `due` is `null` while the
-user still has to pick a date. `notes` is optional and left out when empty.
+`stage` is the number of fixed steps finished (0–4). `due` can be `null` in files
+from 0.4.0 and earlier; it is filled in when loading. `notes` is optional and left out when empty.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
 existed have none. A review's optional `recall` is what the user wrote, at most

@@ -16,7 +16,7 @@ export function ActionsMenu({ topic, onRename, onNotes, onPastReviews, onChangeD
       <button type="button" onClick={onRename}>Rename</button>
       <button type="button" onClick={onNotes}>{topic.notes ? 'Edit notes' : 'Add notes'}</button>
       <button type="button" aria-haspopup="dialog" onClick={onPastReviews}>Past reviews</button>
-      {topic.due !== null && <button type="button" onClick={onChangeDate}>Change next date</button>}
+      <button type="button" onClick={onChangeDate}>Change next date</button>
       <button type="button" onClick={onRestart}>Restart at 1 day</button>
       <button type="button" className="danger" onClick={onDelete}>Delete</button>
     </div>

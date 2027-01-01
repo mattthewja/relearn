@@ -52,7 +52,7 @@ export function stepWait(topic: TopicDto): string | null {
 
 export function reviewName(topic: TopicDto): string {
   const wait = stepWait(topic);
-  return wait ? `${wait} review` : 'date you picked';
+  return wait ? `${wait} review` : 'long-term review';
 }
 
 /** A 24-hour "HH:MM" time in the user's own format, e.g. "6:30 PM" or "18:30". */
@@ -68,12 +68,12 @@ export function countTopics(count: number): string {
 
 /** The toast message for a change. */
 export function describeChange(change: ChangeDto, today: string): string {
-  const when = (due: string) => relativeDays(daysFrom(today, due));
+  // Days are hard to picture for the long waits, so those show the date.
+  const when = (due: string) => (daysFrom(today, due) > 31 ? shortDate(due, today) : relativeDays(daysFrom(today, due)));
   switch (change.kind) {
     case 'added': // studied a while ago: already waiting for review
       return `Added “${change.name}”. Due ${change.due <= today ? 'now' : when(change.due)}.`;
     case 'reviewed':
-      if (change.due === null) return `“${change.name}” reviewed. Pick the next date.`;
       if (change.due <= today) return `“${change.name}” is due now.`; // logged on an earlier day
       if (change.rating === 'forgot') return `“${change.name}” starts over. Due ${when(change.due)}.`;
       return `“${change.name}” is next due ${when(change.due)}.`;
@@ -92,12 +92,4 @@ export function describeChange(change: ChangeDto, today: string): string {
         : `Added ${countTopics(change.count)}.`;
     case 'undone': return change.review?.recall || change.review?.note ? 'Undone. What you wrote is back in the review.' : 'Undone.';
   }
-}
-
-/** The day after `iso`, as "YYYY-MM-DD" (for date input limits only). */
-export function nextDay(iso: string): string {
-  const d = toDate(iso);
-  d.setDate(d.getDate() + 1);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

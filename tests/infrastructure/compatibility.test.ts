@@ -22,7 +22,11 @@ test('topics saved by 0.2.0 load, and saving them again loses nothing', async ()
   const topics = await repository.load();
   expect(topics.map((t) => t.name)).toEqual(['Cell respiration', 'Mitosis', 'Enzymes', 'Added in 0.1.0']);
   await repository.save(topics);
-  expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics020));
+  // Mitosis was waiting for the user to pick a date. Now every topic has one.
+  const expected = JSON.parse(topics020) as { due: string | null }[];
+  expect(expected[1]!.due).toBeNull();
+  expected[1]!.due = '2027-03-18';
+  expect(JSON.parse(disk.get('topics.json')!)).toEqual(expected);
 });
 
 test('topics saved by 0.4.0, with text and notes on reviews, load and save unchanged', async () => {

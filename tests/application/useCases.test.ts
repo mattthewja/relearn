@@ -42,7 +42,7 @@ class CountingIds implements IdGenerator {
 
 const seed: Topic[] = [
   { id: 'a', name: 'Photosynthesis', last: d('2027-01-17'), stage: 1, due: d('2027-01-20') },
-  { id: 'b', name: 'Mitosis', last: d('2027-01-01'), stage: 4, due: null },
+  { id: 'b', name: 'Mitosis', last: d('2027-01-01'), stage: 4, due: d('2027-03-05') },
   { id: 'c', name: 'Enzymes', last: d('2027-01-19'), stage: 0, due: d('2027-01-22') },
 ];
 
@@ -58,56 +58,60 @@ beforeEach(async () => {
 });
 
 describe('ListTopics', () => {
-  test('sorts topics into the three lists, with rating outcomes for all but those waiting for a date', () => {
+  test('sorts topics into the two lists, with what each rating would give', () => {
     const list = new ListTopics(workspace, clock).execute();
     expect(list.today).toBe('2027-01-20');
     expect(list.due.map((t) => t.id)).toEqual(['a']);
-    expect(list.pick.map((t) => t.id)).toEqual(['b']);
-    expect(list.later.map((t) => t.id)).toEqual(['c']);
+    expect(list.later.map((t) => t.id)).toEqual(['c', 'b']);
     expect(list.due[0]?.ratingOutcomes).toEqual({ forgot: '2027-01-21', hard: '2027-01-23', good: '2027-01-27' });
     expect(list.later[0]?.daysUntilDue).toBe(2);
     // Enzymes was postponed by hand and its 1-day step is over, so good moves on.
     expect(list.later[0]?.ratingOutcomes).toEqual({ forgot: '2027-01-21', hard: '2027-01-21', good: '2027-01-23' });
     expect(list.later[0]?.reviewIsEarly).toBe(false);
-    expect(list.pick[0]?.ratingOutcomes).toBeNull();
+    expect(list.due[0]?.suggestedWaits).toEqual({ forgot: null, hard: null, good: null });
+    // Mitosis is past the fixed steps: the user chooses the wait, except after Forgot.
+    expect(list.later[1]?.ratingOutcomes).toEqual({ forgot: '2027-01-21', hard: null, good: null });
+    expect(list.later[1]?.suggestedWaits)
+      .toEqual({ forgot: null, hard: { count: 1, unit: 'months' }, good: { count: 1, unit: 'months' } });
   });
 
   test('filters by name, ignoring case', () => {
     const list = new ListTopics(workspace, clock).execute({ query: 'MIT' });
-    expect([...list.due, ...list.pick, ...list.later].map((t) => t.name)).toEqual(['Mitosis']);
+    expect([...list.due, ...list.later].map((t) => t.name)).toEqual(['Mitosis']);
     expect(list.total).toBe(3);
   });
 });
 
 describe('ListTopics for one day of the calendar', () => {
   const on = (date: string) => {
-    const { due, pick, later } = new ListTopics(workspace, clock).execute({ on: d(date) });
-    return { due: due.map((t) => t.id), pick: pick.map((t) => t.id), later: later.map((t) => t.id) };
+    const { due, later } = new ListTopics(workspace, clock).execute({ on: d(date) });
+    return { due: due.map((t) => t.id), later: later.map((t) => t.id) };
   };
 
-  test('keeps the same three lists, with topics due or done that day', async () => {
-    expect(on('2027-01-20')).toEqual({ due: ['a'], pick: [], later: [] });
-    expect(on('2027-01-22')).toEqual({ due: [], pick: [], later: ['c'] });
+  test('keeps the same lists, with topics due or done that day', async () => {
+    expect(on('2027-01-20')).toEqual({ due: ['a'], later: [] });
+    expect(on('2027-01-22')).toEqual({ due: [], later: ['c'] });
     await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'hard' }); // next due Jan 23
-    expect(on('2027-01-20')).toEqual({ due: [], pick: [], later: ['a'] });
-    expect(on('2027-01-23')).toEqual({ due: [], pick: [], later: ['a'] });
+    expect(on('2027-01-20')).toEqual({ due: [], later: ['a'] });
+    expect(on('2027-01-23')).toEqual({ due: [], later: ['a'] });
   });
 
-  test('late topics are on today; one waiting for a date is on the days it was reviewed', async () => {
+  test('late topics are on today; one reviewed with a chosen wait is on both days', async () => {
     clock.moment = new Date(2027, 0, 24, 10, 0);
-    expect(on('2027-01-20')).toEqual({ due: [], pick: [], later: [] });
-    expect(on('2027-01-24')).toEqual({ due: ['a', 'c'], pick: [], later: [] });
+    expect(on('2027-01-20')).toEqual({ due: [], later: [] });
+    expect(on('2027-01-24')).toEqual({ due: ['a', 'c'], later: [] });
     await new SetNextDate(workspace, clock).execute({ id: 'b', date: d('2027-02-01') });
     clock.moment = new Date(2027, 1, 1, 10, 0);
-    await new ReviewTopic(workspace, clock).execute({ id: 'b', rating: 'good' });
-    expect(on('2027-02-01').pick).toEqual(['b']);
+    await new ReviewTopic(workspace, clock).execute({ id: 'b', rating: 'good', wait: { count: 2, unit: 'weeks' } });
+    expect(on('2027-02-01').later).toEqual(['b']);
+    expect(on('2027-02-15').later).toEqual(['b']);
   });
 
   test('every day lists exactly the topics its calendar entries name', async () => {
     await new ReviewTopic(workspace, clock).execute({ id: 'c', rating: 'good' });
     for (const day of new GetCalendarMonth(workspace, clock).execute().days) {
       const lists = on(day.date);
-      expect([...lists.due, ...lists.pick, ...lists.later].sort())
+      expect([...lists.due, ...lists.later].sort())
         .toEqual([...new Set(day.entries.map((e) => e.topicId))].sort());
     }
   });
@@ -131,18 +135,39 @@ describe('reviewing early', () => {
   });
 });
 
+test('every good after the fixed steps asks for a wait, with the next suggestion', async () => {
+  const review = new ReviewTopic(workspace, clock);
+  const listed = () => {
+    const { due, later } = new ListTopics(workspace, clock).execute();
+    return [...due, ...later].find((t) => t.id === 'b')!;
+  };
+  const suggested: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const [y, m, day] = listed().due.split('-').map(Number) as [number, number, number];
+    clock.moment = new Date(y, m - 1, day, 10, 0);
+    expect(listed()).toMatchObject({ section: 'due', ratingOutcomes: { good: null, hard: null } });
+    const saves = repo.saves;
+    await expect(review.execute({ id: 'b', rating: 'good' })).rejects.toThrow(/Choose when/);
+    expect(repo.saves).toBe(saves);
+    const wait = listed().suggestedWaits.good!;
+    suggested.push(wait.count);
+    await review.execute({ id: 'b', rating: 'good', wait });
+    expect(listed().stage).toBe(4);
+  }
+  expect(suggested).toEqual([4, 8, 12, 12, 12, 12]); // Mitosis had waited 2 months
+});
+
 describe('logging a past review', () => {
   const loggable = (day: string, query = '') => new ListLoggableTopics(workspace, clock).execute({ day: d(day), query });
 
   test('offers the topics not studied since, with what each rating would give from that day', () => {
     const { list, unavailable } = loggable('2027-01-18');
-    expect([list.due.map((t) => t.id), list.pick, list.later]).toEqual([['a'], [], []]);
+    expect([list.due.map((t) => t.id), list.later.map((t) => t.id)]).toEqual([['a'], ['b']]);
     expect(list.due[0]).toMatchObject({
       reviewIsEarly: true, ratingOutcomes: { forgot: '2027-01-19', hard: '2027-01-21', good: '2027-01-21' },
     });
     expect(unavailable).toEqual([
-      { topicId: 'c', name: 'Enzymes', problem: 'done-since', lastReviewed: '2027-01-19' },
-      { topicId: 'b', name: 'Mitosis', problem: 'needs-date', lastReviewed: '2027-01-01' },
+      { topicId: 'c', name: 'Enzymes', lastReviewed: '2027-01-19' },
     ]);
     expect(loggable('2027-01-18', 'enz')).toMatchObject({ list: { due: [], later: [] }, unavailable: [{ topicId: 'c' }] });
   });
@@ -158,6 +183,14 @@ describe('logging a past review', () => {
     expect(await new UndoLastChange(workspace).execute())
       .toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: 'ATP', loggedOn: '2027-01-18' } });
     expect(repo.saved).toEqual(seed);
+  });
+
+  test('a chosen wait counts from the day of the review', async () => {
+    const log = new LogPastReview(workspace, clock);
+    await expect(log.execute({ id: 'b', rating: 'good', day: d('2027-01-10') })).rejects.toThrow(/Choose when/);
+    expect(repo.saves).toBe(0);
+    expect(await log.execute({ id: 'b', rating: 'good', day: d('2027-01-10'), wait: { count: 2, unit: 'months' } }))
+      .toMatchObject({ kind: 'reviewed', due: '2027-03-10' });
   });
 
   test('refused days save nothing', async () => {
@@ -275,7 +308,7 @@ describe('what was written in reviews', () => {
 describe('the note on what to work on', () => {
   const workOn = () => {
     const list = new ListTopics(workspace, clock).execute();
-    return [...list.due, ...list.pick, ...list.later].find((t) => t.id === 'a')?.workOn;
+    return [...list.due, ...list.later].find((t) => t.id === 'a')?.workOn;
   };
   const undo = () => new UndoLastChange(workspace).execute();
 
@@ -318,7 +351,7 @@ describe('GetCalendarMonth', () => {
     expect(entriesOn(cal, '2027-01-20')).toEqual(['Photosynthesis:hard']);
     expect(entriesOn(cal, '2027-01-22')).toEqual(['Enzymes:due']);
     expect(entriesOn(cal, '2027-01-23')).toEqual(['Photosynthesis:due']);
-    // Mitosis waits for a date, so it is not on the calendar.
+    // Mitosis is due in March.
     expect(cal.days.flatMap((day) => day.entries).some((e) => e.name === 'Mitosis')).toBe(false);
   });
 

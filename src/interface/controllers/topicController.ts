@@ -20,8 +20,15 @@ import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
 import type { UndoLastChange } from '../../application/usecases/undoLastChange';
 import { DomainError } from '../../domain/errors';
 import { isLocalDate } from '../../domain/localDate';
+import { dateAfter, WAIT_UNITS, type Wait, type WaitUnit } from '../../domain/schedule';
 import { RATINGS, type Rating } from '../../domain/topic';
 import { UserFacingError } from './userFacingError';
+
+/** A wait as typed on the screen. */
+export interface RawWait {
+  readonly count: string;
+  readonly unit: string;
+}
 
 export interface TopicUseCases {
   readonly load: LoadTopics;
@@ -50,6 +57,13 @@ function dateFrom(text: string, what: string) {
 function ratingFrom(text: string) {
   if (!RATINGS.includes(text as Rating)) throw new UserFacingError(`Unknown rating: ${text}`);
   return text as Rating;
+}
+
+function waitFrom({ count, unit }: RawWait): Wait {
+  if (!/^\d{1,5}$/.test(count.trim()) || !WAIT_UNITS.includes(unit as WaitUnit)) {
+    throw new UserFacingError('Choose how long until the next review, as a whole number.');
+  }
+  return { count: Number(count), unit: unit as WaitUnit };
 }
 
 /** Domain messages are written for people; anything else is wrapped. */
@@ -92,9 +106,22 @@ export class TopicController {
     return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date') }));
   }
 
-  /** What the user wrote is saved with the review: `recall` from memory, `note` on what to work on. */
-  review(id: string, rating: string, text: { recall: string; note: string }): Promise<ChangeDto> {
-    return run(() => this.useCases.review.execute({ id, rating: ratingFrom(rating), text }));
+  /**
+   * What the user wrote is saved with the review: `recall` from memory, `note` on what to work on.
+   * `wait` is needed where the topic's `ratingOutcomes` has no date.
+   */
+  review(id: string, rating: string, text: { recall: string; note: string }, wait: RawWait | null = null): Promise<ChangeDto> {
+    return run(() => this.useCases.review.execute({ id, rating: ratingFrom(rating), text, ...(wait ? { wait: waitFrom(wait) } : {}) }));
+  }
+
+  /** The day a wait from `day` ends, to show before saving. Null if it isn't one the user can choose. */
+  waitEnds(day: string, wait: RawWait): string | null {
+    try {
+      return dateAfter(dateFrom(day, 'day'), waitFrom(wait));
+    } catch (err) {
+      if (err instanceof UserFacingError || err instanceof DomainError) return null;
+      throw err;
+    }
   }
 
   /** The topics a review done on `day` can be logged for, and why the others can't be chosen. */
@@ -103,8 +130,10 @@ export class TopicController {
   }
 
   /** Record a review done on `day`, today or earlier. */
-  logReview(id: string, rating: string, day: string, note: string): Promise<ChangeDto> {
-    return run(() => this.useCases.logReview.execute({ id, rating: ratingFrom(rating), day: dateFrom(day, 'day'), note }));
+  logReview(id: string, rating: string, day: string, note: string, wait: RawWait | null = null): Promise<ChangeDto> {
+    return run(() => this.useCases.logReview.execute({
+      id, rating: ratingFrom(rating), day: dateFrom(day, 'day'), note, ...(wait ? { wait: waitFrom(wait) } : {}),
+    }));
   }
 
   pastReviews(id: string): PastReviewsDto {

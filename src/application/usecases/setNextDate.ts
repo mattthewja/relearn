@@ -10,7 +10,7 @@ export interface SetNextDateInput {
   readonly date: LocalDate;
 }
 
-/** Pick the next date, or change it. */
+/** Change the next date by hand. */
 export class SetNextDate {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 

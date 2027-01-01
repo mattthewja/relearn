@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
 import {
-  draftKey, draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type NoteEdits,
+  draftKey, draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type DraftWait,
+  type NoteEdits,
 } from '../drafts';
 import { describeChange } from '../format';
 
@@ -111,12 +112,12 @@ export function useRelearn(container: Container) {
     setNoteEdits((all) => withNoteEdit(all, noteEditKey(id, index), text));
   }, []);
 
-  /** Rate a review made now, or one done on `logDay`. What was written stays if saving fails. */
-  const rate = useCallback(async (id: string, rating: string, logDay?: string) => {
+  /** Rate a review made now, or one done on `logDay`; `wait` is when to review next, if that isn't fixed. What was written stays if saving fails. */
+  const rate = useCallback(async (id: string, rating: string, wait: DraftWait | null, logDay?: string) => {
     const key = draftKey(id, logDay);
     const draft = draftOf(draftsRef.current, key);
     const saved = await change(() => (logDay === undefined
-      ? topics.review(id, rating, draft) : topics.logReview(id, rating, logDay, draft.note)));
+      ? topics.review(id, rating, draft, wait) : topics.logReview(id, rating, logDay, draft.note, wait)));
     if (saved) setDraft(key, EMPTY_DRAFT);
     return saved;
   }, [change, topics, setDraft]);

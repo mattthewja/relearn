@@ -23,11 +23,11 @@ offline.
 
    Studied it sooner? Review it early from **Coming up**. The wait then starts
    again from today, and Good keeps the same wait instead of moving on.
-4. After the 1-month review, you pick the next date yourself, and again after
-   every later review.
+4. After the 1-month review, you choose how long to wait when you rate the
+   review, and again at every later one. Relearn suggests 2 months, then 4, 8
+   and 12 if it keeps going well.
 
-The window has three lists: **Due now**, **Pick the next date** and
-**Coming up**. Each topic can have notes, such as where the material is or a
+The window has two lists: **Due now** and **Coming up**. Each topic can have notes, such as where the material is or a
 few key points. What you write in each review is saved on your computer, and
 **Past reviews** in a topic's ⋯ menu shows it with your notes on what to work on,
 so you can see what you keep forgetting. You can also rename a topic, change its next date, restart it at
