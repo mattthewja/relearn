@@ -8,6 +8,8 @@ import { Intro } from './components/Intro';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
 import { PastReviewsDialog } from './components/PastReviewsDialog';
 import { PreferencesDialog } from './components/PreferencesDialog';
+import { ProgressView } from './components/ProgressView';
+import { QuestionsDialog } from './components/QuestionsDialog';
 import { SubjectFilterBar } from './components/SubjectFilterBar';
 import { ToastBar } from './components/ToastBar';
 import { TopicLists } from './components/TopicLists';
@@ -20,10 +22,9 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function App({ container }: { container: Container }) {
   const app = useRelearn(container);
-  const { status, list, settings, toast, query, setQuery, panel, setPanel, undo, change, topics } = app;
+  const { status, list, settings, toast, view, query, setQuery, panel, setPanel, undo, change, topics } = app;
   const [preferencesOpen, setPreferencesOpen] = useState(false);
-  const dialogOpen = preferencesOpen || app.pastReviewsOf !== null;
-  const [view, setView] = useState<'calendar' | 'lists'>('calendar');
+  const dialogOpen = preferencesOpen || app.pastReviewsOf !== null || app.questionsOf !== null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,11 +41,7 @@ export function App({ container }: { container: Container }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [undo, panel, setPanel, dialogOpen]);
 
-  const showView = (next: typeof view) => {
-    if (next === view) return;
-    setPanel(null);
-    setView(next);
-  };
+  const showView = (next: 'calendar' | 'lists') => { if (next !== view) app.showView(next); };
 
   if (!list) return null;
   const ready = status.kind === 'ready';
@@ -65,6 +62,7 @@ export function App({ container }: { container: Container }) {
                 Calendar
               </button>
               <button type="button" aria-pressed={view === 'lists'} onClick={() => showView('lists')}>Lists</button>
+              <button type="button" aria-pressed={view === 'progress'} onClick={() => app.showProgress([])}>Progress</button>
             </div>
             <button type="button" className="link" aria-haspopup="dialog"
               onClick={() => { app.refreshSettings(); setPreferencesOpen(true); }}>Preferences</button>
@@ -80,6 +78,8 @@ export function App({ container }: { container: Container }) {
 
         {view === 'calendar' ? (
           <CalendarView app={app} list={list} canAdd={ready} />
+        ) : view === 'progress' ? (
+          list.total === 0 ? ready && <Intro /> : <ProgressView app={app} list={list} />
         ) : (
           <>
             {ready && <AddTopicForm today={list.today} subjects={list.subjects} defaultSubject={list.subjectFilter?.name ?? ''}
@@ -117,6 +117,7 @@ export function App({ container }: { container: Container }) {
         onDeleteText={(id, index) => change(() => topics.deleteRecall(id, index), { inPlace: true })}
         onUndo={() => undo({ inPlace: true })}
         onClose={() => app.setPastReviewsOf(null)} />
+      <QuestionsDialog app={app} />
       <ToastBar toast={toast} onUndo={() => void undo()} />
       {settings && (
         <PreferencesDialog open={preferencesOpen} settings={settings} about={app.about}

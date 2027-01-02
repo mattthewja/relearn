@@ -299,7 +299,7 @@ describe('what was written in reviews', () => {
     expect(await new DeleteRecall(workspace).execute({ id: 'a', index: 0 }))
       .toEqual({ kind: 'recall-deleted', name: 'Photosynthesis' });
     expect(repo.saved.find((t) => t.id === 'a')).toMatchObject({ due: '2027-01-23', history: [{ date: '2027-01-20', result: 'hard' }] });
-    expect(past().entries[0]?.recall).toBeNull();
+    expect(past().entries[0]).toMatchObject({ recall: null });
     expect(await undo()).toEqual({ kind: 'undone', review: null });
     expect(repo.saved).toEqual(before);
   });
@@ -323,7 +323,7 @@ describe('the note on what to work on', () => {
     expect(workOn()).toBe('the Calvin cycle');
     await review.execute({ id: 'a', rating: 'good' });
     expect(workOn()).toBeNull();
-    expect(new GetPastReviews(workspace, clock).execute('a').entries.map((e) => e.note)).toEqual([null, 'the Calvin cycle']);
+    expect(new GetPastReviews(workspace, clock).execute('a').entries).toMatchObject([{ note: null }, { note: 'the Calvin cycle' }]);
     await undo();
     expect(await undo()).toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: 'the Calvin cycle' } });
     expect(repo.saved).toEqual(seed);

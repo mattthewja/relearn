@@ -1,7 +1,7 @@
 // A modal overlay: dims the app, keeps keyboard focus inside, closes with
 // Escape or a click outside, and gives focus back to whatever opened it.
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 interface Props {
   open: boolean;
@@ -23,9 +23,10 @@ export function Dialog({ open, title, onClose, children }: Props) {
 function DialogContent({ title, onClose, children }: Omit<Props, 'open'>) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  // Read while rendering: by the time effects run, a field inside may have the focus.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     // Start on the first field if there is one, else the first button.
     const first = panel?.querySelector<HTMLElement>('.dialog-body :is(input:not([type=radio]), input[type=radio]:checked, select, textarea):not(:disabled)')
@@ -37,7 +38,7 @@ function DialogContent({ title, onClose, children }: Omit<Props, 'open'>) {
       document.body.style.overflow = overflow;
       opener?.focus();
     };
-  }, []);
+  }, [opener]);
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape') {

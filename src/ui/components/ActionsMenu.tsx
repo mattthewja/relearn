@@ -12,7 +12,9 @@ interface Actions {
   onRename: () => void;
   onSubject: () => void;
   onNotes: () => void;
+  onQuestions: () => void;
   onPastReviews: () => void;
+  onProgress: () => void;
   onLog: () => void;
   onChangeDate: () => void;
   onRestart: () => void;
@@ -137,8 +139,10 @@ function Menu({ topic, canLog, buttonRef, onClose, ...on }: Actions & { buttonRe
       <button {...item} onClick={choose(on.onRename)}>Rename</button>
       <button {...item} onClick={choose(on.onSubject)}>{topic.subject ? 'Change subject' : 'Set subject'}</button>
       <button {...item} onClick={choose(on.onNotes)}>{topic.notes ? 'Edit notes' : 'Add notes'}</button>
+      <button {...item} aria-haspopup="dialog" onClick={choose(on.onQuestions)}>{topic.questionCount > 0 ? `Edit questions (${topic.questionCount})` : 'Add questions'}</button>
       <hr />
       <button {...item} aria-haspopup="dialog" onClick={choose(on.onPastReviews)}>Past reviews</button>
+      <button {...item} onClick={choose(on.onProgress)}>Progress</button>
       {/* An archived topic's schedule stands still; its card has Restore. */}
       {topic.section !== 'archived' && (
         <>

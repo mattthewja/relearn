@@ -28,6 +28,12 @@ export interface IdGenerator {
   next(taken: ReadonlySet<string>): string;
 }
 
+/** For putting questions in a random order. */
+export interface RandomSource {
+  /** From 0 up to, but not including, 1. */
+  next(): number;
+}
+
 export interface Notifier {
   notify(title: string, body: string): Promise<void>;
 }

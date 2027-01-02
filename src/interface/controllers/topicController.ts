@@ -1,14 +1,18 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
 import type {
-  CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, SubjectColor, SubjectFilter, TopicDto, TopicListDto,
+  CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, Measure, PastReviewsDto, ProgressDto, ProgressRange, QuestionsDto, QuestionSort, StudyDto, StudySession, SubjectColor,
+  SubjectFilter, TopicDto, TopicListDto,
 } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
 import type { ArchiveSubject, ArchiveTopic } from '../../application/usecases/archiveTopics';
 import type { DeleteRecall } from '../../application/usecases/deleteRecall';
+import type { AddQuestion, ChangeQuestion, DeleteQuestion } from '../../application/usecases/editQuestions';
 import type { GetCalendarMonth } from '../../application/usecases/getCalendarMonth';
 import type { GetPastReviews } from '../../application/usecases/getPastReviews';
+import type { GetProgress } from '../../application/usecases/getProgress';
+import type { GetQuestions } from '../../application/usecases/getQuestions';
 import type { DeleteTopic } from '../../application/usecases/deleteTopic';
 import type { ListLoggableTopics } from '../../application/usecases/listLoggableTopics';
 import type { ListTopics } from '../../application/usecases/listTopics';
@@ -21,9 +25,11 @@ import type { SetNextDate } from '../../application/usecases/setNextDate';
 import type { SetReviewNote } from '../../application/usecases/setReviewNote';
 import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
 import type { GetSubjectColor, SetTopicSubject } from '../../application/usecases/setTopicSubject';
+import type { KeepStudying, ShowStudy, StartStudy, StepStudy } from '../../application/usecases/studyQuestions';
 import type { UndoLastChange } from '../../application/usecases/undoLastChange';
 import { DomainError } from '../../domain/errors';
 import { isLocalDate } from '../../domain/localDate';
+import { ANSWER_RESULTS, type AnswerResult } from '../../domain/questions';
 import { dateAfter, WAIT_UNITS, type Wait, type WaitUnit } from '../../domain/schedule';
 import { SUBJECT_COLORS } from '../../domain/subject';
 import { RATINGS, type Rating } from '../../domain/topic';
@@ -54,6 +60,15 @@ export interface TopicUseCases {
   readonly subjectColor: GetSubjectColor;
   readonly archive: ArchiveTopic;
   readonly archiveSubject: ArchiveSubject;
+  readonly progress: GetProgress;
+  readonly questions: GetQuestions;
+  readonly addQuestion: AddQuestion;
+  readonly changeQuestion: ChangeQuestion;
+  readonly deleteQuestion: DeleteQuestion;
+  readonly startStudy: StartStudy;
+  readonly stepStudy: StepStudy;
+  readonly keepStudying: KeepStudying;
+  readonly showStudy: ShowStudy;
   readonly remove: DeleteTopic;
   readonly undo: UndoLastChange;
 }
@@ -66,6 +81,11 @@ function dateFrom(text: string, what: string) {
 function ratingFrom(text: string) {
   if (!RATINGS.includes(text as Rating)) throw new UserFacingError(`Unknown rating: ${text}`);
   return text as Rating;
+}
+
+function answerResultFrom(text: string) {
+  if (!ANSWER_RESULTS.includes(text as AnswerResult)) throw new UserFacingError(`Unknown result: ${text}`);
+  return text as AnswerResult;
 }
 
 function waitFrom({ count, unit }: RawWait): Wait {
@@ -215,6 +235,54 @@ export class TopicController {
 
   restoreSubject(subject: string): Promise<ChangeDto> {
     return run(() => this.useCases.archiveSubject.execute({ subject, archived: false }));
+  }
+
+  /** Results over time. `subject` null: every subject. `topicIds` empty: every topic in it. */
+  progress(filters: { measure: Measure; range: ProgressRange; subject: SubjectFilter; topicIds: readonly string[] }): ProgressDto {
+    return this.useCases.progress.execute(filters);
+  }
+
+  /** The user's own questions for a topic, and how they have done on each. `editing`: one to list whatever the query is. */
+  questions(id: string, { query = '', sort = 'newest', editing = null }: {
+    query?: string; sort?: QuestionSort; editing?: string | null;
+  } = {}): QuestionsDto {
+    return this.useCases.questions.execute({ id, query, sort, editing });
+  }
+
+  addQuestion(id: string, question: string, answer: string): Promise<ChangeDto> {
+    return run(() => this.useCases.addQuestion.execute({ id, question, answer }));
+  }
+
+  changeQuestion(id: string, questionId: string, question: string, answer: string): Promise<ChangeDto> {
+    return run(() => this.useCases.changeQuestion.execute({ id, questionId, question, answer }));
+  }
+
+  deleteQuestion(id: string, questionId: string): Promise<ChangeDto> {
+    return run(() => this.useCases.deleteQuestion.execute({ id, questionId }));
+  }
+
+  /** Go through all of a topic's questions, or only those missed or partly known last time. */
+  startStudy(id: string, scope: 'all' | 'weak'): StudySession {
+    return this.useCases.startStudy.execute({ id, scope });
+  }
+
+  /** The user's own rating of their answer: missed, partly or got. */
+  answerQuestion(id: string, session: StudySession, result: string, text: string) {
+    return run(() => this.useCases.stepStudy.execute({ id, session, step: { kind: 'answer', result: answerResultFrom(result), text } }));
+  }
+
+  /** Stop before the end, keeping what was answered. */
+  finishStudy(id: string, session: StudySession) {
+    return run(() => this.useCases.stepStudy.execute({ id, session, step: { kind: 'finish' } }));
+  }
+
+  /** Another round after the summary. It doesn't change the score. */
+  keepStudying(session: StudySession): StudySession {
+    return this.useCases.keepStudying.execute(session);
+  }
+
+  study(id: string, session: StudySession): StudyDto {
+    return this.useCases.showStudy.execute({ id, session });
   }
 
   remove(id: string): Promise<ChangeDto> {

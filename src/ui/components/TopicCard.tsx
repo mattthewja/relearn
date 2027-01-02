@@ -91,7 +91,9 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
           onRename={() => show('rename')}
           onSubject={() => show('subject')}
           onNotes={() => show('notes')}
+          onQuestions={() => app.setQuestionsOf({ id: topic.id })}
           onPastReviews={() => app.setPastReviewsOf(topic.id)}
+          onProgress={() => app.showProgress([topic.id])}
           onLog={() => show(logDay ? 'review' : 'log')}
           onChangeDate={() => show('date')}
           onRestart={() => change(() => topics.restart(topic.id))}
@@ -119,7 +121,8 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
         <ReviewPanel topic={topic} today={today} onCancel={close}
           draft={draftOf(drafts, key)} onDraft={(part) => app.setDraft(key, part)}
           waitEnds={(wait) => topics.waitEnds(logDay ?? today, wait)}
-          onRate={(rating, wait) => void app.rate(topic.id, rating, wait, logDay)} {...(logDay ? { logDay } : {})} />
+          onRate={(rating, wait) => void app.rate(topic.id, rating, wait, logDay)} {...(logDay ? { logDay } : {})}
+          studying={topic.id in app.studying} onQuestions={() => app.studyInReview(topic.id)} />
       </Collapse>
     </motion.li>
   );

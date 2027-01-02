@@ -11,8 +11,8 @@ repetition for whole topics. Free, open source (MIT), no ads, no purchases,
 fully offline. Built with Tauri 2, React, TypeScript and Motion. Windows
 first; Linux comes later, after feature work.
 
-Out of scope for now: accounts, sync, statistics, auto-update, and
-scheduling individual flashcards.
+Out of scope for now: accounts, sync, auto-update, and
+scheduling individual questions, automatic grading and multiple choice.
 
 ## Behaviour
 
@@ -79,7 +79,36 @@ Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 deleted, and its note added, changed or removed; its rating and the schedule
 stay. Closing the dialog keeps a note being typed.
 
-Calendar (Calendar / Lists switch in the header; Relearn opens with the calendar): month grids one below the
+Questions (each topic's ⋯ menu, archived ones too) opens a `Dialog` to write the topic's own
+questions, each with an answer, and to study them (`questions.ts`). They follow
+the topic's schedule and never have dates of their own; studying them doesn't
+change it. Each question is asked once, in random order; the user writes an
+answer if they like, sees the right one with how it went last time (hidden until
+then), and has to choose Missed (0), Partly (½) or Got it (1) before the next one. That
+round ends in a short summary and is saved. Keep studying then asks another
+round, which isn't saved or scored: all those not known yet, mixed with about as
+many that were (`keepStudying`). The user can stop between questions; those left
+don't count. The review panel also has a button that starts them, and the summary
+returns to the review. An unfinished
+session, and a question being typed, stay in memory when the dialog closes.
+Past reviews also lists these sessions, with the questions as they were asked.
+The dialog lists questions newest first, without their answers so that studying
+isn't spoiled. It has a search, and each question's stats: its average and every
+saved answer. It can be sorted by that average, with those never answered last.
+
+Progress (third view in the header) is one graph of results over time
+(`GetProgress`, `progress.ts`), from 0 to 100%: reviews (Good 100, Hard 50, Forgot 0)
+or the scores of questions. What it shows depends only on its filters: the shared
+row of subjects, the chosen topics (none means all), reviews or questions, and the time.
+Opening it only sets them: from the header all topics, from a topic's ⋯ menu that
+topic, from Edit questions that topic's questions. Don't add separate graphs. A
+thin line for each topic has its subject's color (up to four topics also get
+names, and patterns when they share a color); the thick one is all of them
+together. Every point is the average of a day, week or month, depending on the
+time shown: single reviews jump between 0, 50 and 100. Archived topics count. The lists below it have the
+same numbers, for those who can't use the graph.
+
+Calendar (Calendar / Lists / Progress switch in the header; Relearn opens with the calendar): month grids one below the
 other, in an area that scrolls (`CalendarMonths`). Only the months in view are
 drawn, from positions worked out in `src/ui/months.ts`, so a month's height must
 stay predictable. Scrolling and the arrows never change the picked day; Today
@@ -198,6 +227,11 @@ Rules:
 
 `stage` is the number of fixed steps finished (0–4). `due` can be `null` in files
 from 0.4.0 and earlier; it is filled in when loading. `notes`, and `subject` with `subjectColor` (from 0.6.0), are optional and left out when empty.
+`questions` (from 0.7.0) lists `{ id, question, answer }`, and `studies` each time
+they were studied: `{ date, answers, unanswered, after }`, where an answer is
+`{ id, question, result, text }` with the result `missed`, `partly` or `got`, and
+`after` is how many `history` entries there were. They are kept apart from
+`history` so that 0.6.0 can still open the file. Empty ones are left out.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
 existed have none. `archived` is `true` or left out (from 0.6.0). A review's optional `recall` is what the user wrote, at most

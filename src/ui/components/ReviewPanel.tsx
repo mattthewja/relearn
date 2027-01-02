@@ -22,13 +22,17 @@ interface Props {
   /** `wait` is null where the next date is fixed. */
   onRate: (rating: Rating, wait: DraftWait | null) => void;
   onCancel: () => void;
+  /** Answer the topic's own questions, and come back. Left out where a past review is logged. */
+  onQuestions?: () => void;
+  /** Some of them are answered already. */
+  studying?: boolean;
   /** The review was done on this day: there is nothing to recall any more, only its rating and note. */
   logDay?: string;
   /** Leave the keyboard where it is until a rating is chosen. */
   keepFocus?: boolean;
 }
 
-export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, logDay, keepFocus = false }: Props) {
+export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, onQuestions, studying = false, logDay, keepFocus = false }: Props) {
   // Hidden until asked for: seeing it first would turn recalling into reading.
   const [checking, setChecking] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -85,6 +89,12 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
 
           {!topic.notes && (
             <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
+          )}
+          {/* After the box: the questions could give away what to write in it. */}
+          {topic.questionCount > 0 && onQuestions && (
+            <button type="button" className="self-start" aria-haspopup="dialog" onClick={onQuestions}>
+              {studying ? 'Continue the questions' : `Answer my questions (${topic.questionCount})`}
+            </button>
           )}
           {(topic.notes || topic.lastRecall || topic.workOn) && !checking && (
             <button type="button" className="self-start" onClick={() => setChecking(true)}>

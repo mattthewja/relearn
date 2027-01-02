@@ -11,9 +11,12 @@ import { ArchiveSubject, ArchiveTopic } from '../application/usecases/archiveTop
 import { CheckDailyReminder } from '../application/usecases/checkDailyReminder';
 import { DeleteRecall } from '../application/usecases/deleteRecall';
 import { DeleteTopic } from '../application/usecases/deleteTopic';
+import { AddQuestion, ChangeQuestion, DeleteQuestion } from '../application/usecases/editQuestions';
 import { ExportTopics } from '../application/usecases/exportTopics';
 import { GetCalendarMonth } from '../application/usecases/getCalendarMonth';
 import { GetPastReviews } from '../application/usecases/getPastReviews';
+import { GetProgress } from '../application/usecases/getProgress';
+import { GetQuestions } from '../application/usecases/getQuestions';
 import { ChooseImportFile, ImportTopics } from '../application/usecases/importTopics';
 import { ListLoggableTopics } from '../application/usecases/listLoggableTopics';
 import { ListTopics } from '../application/usecases/listTopics';
@@ -29,6 +32,7 @@ import {
 import { SetReviewNote } from '../application/usecases/setReviewNote';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
 import { GetSubjectColor, SetTopicSubject } from '../application/usecases/setTopicSubject';
+import { KeepStudying, ShowStudy, StartStudy, StepStudy } from '../application/usecases/studyQuestions';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
   MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicFiles,
@@ -36,6 +40,7 @@ import {
 } from '../infrastructure/memory/memoryAdapters';
 import { RandomIdGenerator } from '../infrastructure/system/randomIdGenerator';
 import { SystemClock } from '../infrastructure/system/systemClock';
+import { SystemRandom } from '../infrastructure/system/systemRandom';
 import { TauriSettingsRepository } from '../infrastructure/tauri/tauriSettingsRepository';
 import { TauriAppInfo, TauriAutostart, TauriDataLocation, TauriNotifier, TauriWindowTheme } from '../infrastructure/tauri/tauriSystem';
 import { TauriTopicFiles } from '../infrastructure/tauri/tauriTopicFiles';
@@ -93,6 +98,8 @@ function browserAdapters(): Adapters {
 
 export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters() : browserAdapters()): Container {
   const clock = new SystemClock();
+  const ids = new RandomIdGenerator();
+  const random = new SystemRandom();
   const workspace = new TopicWorkspace(adapters.topics);
 
   const topics = new TopicController(
@@ -100,7 +107,7 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       load: new LoadTopics(workspace),
       list: new ListTopics(workspace, clock),
       calendar: new GetCalendarMonth(workspace, clock),
-      add: new AddTopic(workspace, clock, new RandomIdGenerator()),
+      add: new AddTopic(workspace, clock, ids),
       review: new ReviewTopic(workspace, clock),
       loggable: new ListLoggableTopics(workspace, clock),
       logReview: new LogPastReview(workspace, clock),
@@ -115,6 +122,15 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       subjectColor: new GetSubjectColor(workspace),
       archive: new ArchiveTopic(workspace),
       archiveSubject: new ArchiveSubject(workspace),
+      progress: new GetProgress(workspace, clock),
+      questions: new GetQuestions(workspace, clock),
+      addQuestion: new AddQuestion(workspace, ids),
+      changeQuestion: new ChangeQuestion(workspace),
+      deleteQuestion: new DeleteQuestion(workspace),
+      startStudy: new StartStudy(workspace, random),
+      stepStudy: new StepStudy(workspace, clock),
+      keepStudying: new KeepStudying(random),
+      showStudy: new ShowStudy(workspace, clock),
       remove: new DeleteTopic(workspace),
       undo: new UndoLastChange(workspace),
     },

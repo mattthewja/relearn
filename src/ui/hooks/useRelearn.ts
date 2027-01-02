@@ -1,10 +1,10 @@
 // Screen state, kept in one place. Every change goes through the controllers.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AboutDto, ChangeDto, SettingsDto, SubjectFilter, TopicListDto } from '../../application/dto';
+import type { AboutDto, ChangeDto, Measure, ProgressRange, SettingsDto, StudySession, SubjectFilter, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
 import {
   draftKey, draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type DraftWait,
-  type NoteEdits,
+  type NoteEdits, type QuestionDraft,
 } from '../drafts';
 import { describeChange } from '../format';
 
@@ -27,6 +27,32 @@ export type OpenPanel =
   | { readonly id: string; readonly kind: 'review' | 'log' | 'rename' | 'subject' | 'date' | 'notes'; readonly logDay?: string | undefined }
   | null;
 
+/** What is shown under the header. */
+export type View = 'calendar' | 'lists' | 'progress';
+
+/** What the graph shows, beside the subject, which all views share. */
+export interface ProgressFilters {
+  readonly measure: Measure;
+  readonly range: ProgressRange;
+  /** None means every topic in the subject. */
+  readonly topicIds: readonly string[];
+}
+
+/** Going through a topic's questions. */
+export interface Studying {
+  readonly session: StudySession;
+  /** What is written for the question being asked. */
+  readonly text: string;
+  /** Its answer is shown. */
+  readonly revealed: boolean;
+}
+
+/** One entry set, or removed when `value` is null. */
+function withEntry<T>(all: Readonly<Record<string, T>>, key: string, value: T | null): Readonly<Record<string, T>> {
+  const { [key]: _old, ...rest } = all;
+  return value === null ? rest : { ...rest, [key]: value };
+}
+
 const TOAST_MS = 6000;
 
 export function useRelearn(container: Container) {
@@ -42,6 +68,14 @@ export function useRelearn(container: Container) {
   const [noteEdits, setNoteEdits] = useState<NoteEdits>({});
   /** The topic whose past reviews are open. */
   const [pastReviewsOf, setPastReviewsOf] = useState<string | null>(null);
+  /** The topic whose questions are open. fromReview: opened to answer them during its review, which is still open below. */
+  const [questionsOf, setQuestionsOf] = useState<{ readonly id: string; readonly fromReview?: boolean } | null>(null);
+  // By topic. Like the drafts, these stay when the dialog closes.
+  const [questionDrafts, setQuestionDrafts] = useState<Readonly<Record<string, QuestionDraft>>>({});
+  const [studying, setAllStudying] = useState<Readonly<Record<string, Studying>>>({});
+  const studyBusy = useRef(false);
+  const [view, setView] = useState<View>('calendar');
+  const [progressFilters, setAllProgressFilters] = useState<ProgressFilters>({ measure: 'reviews', range: 'quarter', topicIds: [] });
   const queryRef = useRef(query);
   queryRef.current = query;
   const draftsRef = useRef(drafts);
@@ -57,12 +91,28 @@ export function useRelearn(container: Container) {
   }, [topics]);
   const refresh = useCallback(() => { readList(); }, [readList]);
 
+  const setProgressFilters = useCallback((part: Partial<ProgressFilters>) => {
+    setAllProgressFilters((all) => ({ ...all, ...part }));
+  }, []);
+
   /** Show one subject. What is open on a card closes, as the card may not be shown any more. */
   const showSubject = useCallback((filter: SubjectFilter) => {
     subjectRef.current = filter;
     setPanel(null);
+    setProgressFilters({ topicIds: [] });
     refresh();
-  }, [refresh]);
+  }, [refresh, setProgressFilters]);
+
+  const showView = useCallback((next: View) => {
+    setPanel(null);
+    setView(next);
+  }, []);
+
+  /** Open the graph with its filters set: on these topics, or on all of them in the subject being shown. */
+  const showProgress = useCallback((topicIds: readonly string[], measure?: Measure) => {
+    setProgressFilters({ topicIds, ...(measure ? { measure } : {}) });
+    showView('progress');
+  }, [showView, setProgressFilters]);
 
   const showToast = useCallback((message: string, canUndo: boolean) => {
     setToast({ id: Date.now(), message, canUndo });
@@ -142,10 +192,45 @@ export function useRelearn(container: Container) {
     if (review) {
       setDrafts((all) => withRestoredDraft(all, draftKey(review.topicId, review.loggedOn), review));
       // The review is gone, so its note can't be edited any more.
-      setNoteEdit(review.topicId, topics.pastReviews(review.topicId).entries.length, null);
+      setNoteEdit(review.topicId, topics.pastReviews(review.topicId).entries.filter((e) => e.result !== 'questions').length, null);
     }
     return result;
   }, options), [change, topics, setNoteEdit]);
+
+  const setQuestionDraft = useCallback((id: string, draft: QuestionDraft | null) => {
+    setQuestionDrafts((all) => withEntry(all, id, draft));
+  }, []);
+
+  const setStudying = useCallback((id: string, next: Studying | null) => {
+    setAllStudying((all) => withEntry(all, id, next));
+  }, []);
+
+  const startStudy = useCallback((id: string, scope: 'all' | 'weak') => {
+    setStudying(id, { session: topics.startStudy(id, scope), text: '', revealed: false });
+  }, [topics, setStudying]);
+
+  /** Go straight to answering a topic's questions, or go on where the user was. */
+  const studyInReview = (id: string) => {
+    if (!studying[id]) startStudy(id, 'all');
+    setQuestionsOf({ id, fromReview: true });
+  };
+
+  /** Answer or stop. The question and what was written stay if saving fails. */
+  const stepStudy = async (
+    id: string, step: (session: StudySession) => Promise<{ readonly session: StudySession; readonly change: ChangeDto | null }>,
+  ) => {
+    const now = studying[id];
+    if (!now || studyBusy.current) return;
+    studyBusy.current = true;
+    let session = now.session;
+    const done = await change(async () => {
+      const result = await step(now.session);
+      session = result.session;
+      return result.change;
+    }, { inPlace: true });
+    studyBusy.current = false;
+    if (done) setStudying(id, { session, text: '', revealed: false });
+  };
 
   /** Read the settings again: some, like opening at sign-in, can change outside Relearn. */
   const refreshSettings = useCallback(() => {
@@ -197,8 +282,9 @@ export function useRelearn(container: Container) {
   }, [theme]);
 
   return {
-    status, list, settings, about, toast, panel, query, drafts, noteEdits, pastReviewsOf,
+    status, list, settings, about, toast, panel, query, drafts, noteEdits, pastReviewsOf, questionsOf, questionDrafts, studying, view, progressFilters,
     setQuery, showSubject, setPanel, setDraft, setNoteEdit, setPastReviewsOf, change, rate, undo, refreshSettings,
+    showView, showProgress, setProgressFilters, setQuestionsOf, setQuestionDraft, setStudying, startStudy, studyInReview, stepStudy,
     setOpenAtLogin, setReminderTime, setRemindersOn, setTheme, setWeekStart,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),
