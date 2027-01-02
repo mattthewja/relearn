@@ -2,7 +2,7 @@
 // changes the topic's schedule, and questions have no dates of their own.
 import { DomainError } from './errors';
 import { isLocalDate, type LocalDate } from './localDate';
-import type { Topic } from './topic';
+import type { Rating, Topic } from './topic';
 
 export interface Question {
   /** Unique within its topic. */
@@ -36,6 +36,8 @@ export interface Study {
   readonly unanswered?: number;
   /** How many entries the topic's history had then, to keep both in order. */
   readonly after: number;
+  /** All questions were asked as part of a review, which was saved after them. Left out when not. */
+  readonly review?: true;
 }
 
 export const MAX_QUESTION_LENGTH = 1000;
@@ -109,6 +111,25 @@ export function scoreOf(answers: readonly Pick<Answer, 'result'>[]): Score | nul
   return { points, answered: answers.length, percent: Math.round((points / answers.length) * 100) };
 }
 
+/** What a score suggests for the review. The user still chooses. */
+export const suggestRating = ({ percent }: Score): Rating => (percent >= 80 ? 'good' : percent >= 50 ? 'hard' : 'forgot');
+
+/** The place in the history of the review these questions were part of; -1 if there is none (yet). */
+function reviewIndex({ history = [] }: Topic, { review, date, after }: Study): number {
+  return review ? history.findIndex((entry, i) => i >= after && entry.date === date) : -1;
+}
+
+/** The questions answered in the review at `index` in the history. If that was done twice, the last time counts. */
+export function studyInReview(topic: Topic, index: number): Study | null {
+  if (topic.history?.[index]?.result === 'studied') return null;
+  return topic.studies?.filter((s) => reviewIndex(topic, s) === index).at(-1) ?? null;
+}
+
+/** The questions answered for a review on `day` that isn't saved yet. */
+export function studyForReview(topic: Topic, day: LocalDate): Study | null {
+  return topic.studies?.filter((s) => s.review && s.date === day && reviewIndex(topic, s) === -1).at(-1) ?? null;
+}
+
 /** Gives numbers from 0 up to, but not including, 1. */
 export type Random = () => number;
 
@@ -143,6 +164,9 @@ export interface StudySession {
   readonly latest: Readonly<Record<string, { readonly result: AnswerResult; readonly round: number }>>;
   /** The id of the question answered last. */
   readonly lastAsked: string | null;
+  /** The score is for a review that is being made. */
+  readonly forReview: boolean;
+  readonly scope: StudyScope;
 }
 
 /** all: every question. weak: only those missed or partly known last time. */
@@ -155,8 +179,13 @@ export function startStudy(topic: Topic, scope: StudyScope, random: Random): Stu
   const startedLast = questions.length > 2 ? topic.studies?.at(-1)?.answers[0]?.id : undefined;
   return {
     phase: 'answering', questions, queue: shuffled(questions, random, startedLast), answers: [], unanswered: 0,
-    round: 1, latest: {}, lastAsked: null,
+    round: 1, latest: {}, lastAsked: null, forReview: false, scope,
   };
+}
+
+/** Count the session for the review being made. Only some of the questions say too little about the topic. */
+export function countForReview(session: StudySession): StudySession {
+  return session.scope === 'all' && session.phase === 'answering' ? { ...session, forReview: true } : session;
 }
 
 export type StudyStep =
@@ -208,9 +237,11 @@ export function keepStudying(session: StudySession, random: Random): StudySessio
 }
 
 /** Keep what was answered. The schedule stays as it is. */
-export function recordStudy(topic: Topic, { answers, unanswered }: StudySession, date: LocalDate): Topic {
+export function recordStudy(topic: Topic, { answers, unanswered, forReview }: StudySession, date: LocalDate): Topic {
   if (answers.length === 0) throw new DomainError('No question was answered.');
-  const study: Study = { date, answers, ...(unanswered > 0 ? { unanswered } : {}), after: topic.history?.length ?? 0 };
+  const study: Study = {
+    date, answers, ...(unanswered > 0 ? { unanswered } : {}), after: topic.history?.length ?? 0, ...(forReview ? { review: true } : {}),
+  };
   return { ...topic, studies: [...(topic.studies ?? []), study] };
 }
 
@@ -226,4 +257,5 @@ const isAnswer = (a: unknown): a is Answer => isRecord(a)
 
 export const isStudy = (s: unknown): s is Study => isRecord(s)
   && isLocalDate(s.date) && Array.isArray(s.answers) && s.answers.length > 0 && s.answers.every(isAnswer)
-  && (s.unanswered === undefined || isCount(s.unanswered)) && isCount(s.after);
+  && (s.unanswered === undefined || isCount(s.unanswered)) && isCount(s.after)
+  && (s.review === undefined || s.review === true);

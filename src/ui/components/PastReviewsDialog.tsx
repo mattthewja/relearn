@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { PastReviewDto, PastReviewsDto, PastStudyDto, SubjectColor } from '../../application/dto';
+import type { PastReviewDto, PastReviewsDto, PastStudyDto, ScoredAnswersDto, SubjectColor } from '../../application/dto';
 import { noteEditKey, type NoteEdits } from '../drafts';
 import { KIND_LABELS, scoreText, shortDate } from '../format';
 import { AnswerList } from './AnswerList';
@@ -81,13 +81,17 @@ function PastStudy({ study, today }: { study: PastStudyDto; today: string }) {
         <span>{scoreText(study.score, study.unanswered)}</span>
         <span className="muted">{shortDate(study.date, today)}</span>
       </div>
-      <details>
-        <summary>Answers</summary>
-        <AnswerList answers={study.answers} />
-      </details>
+      <Answers of={study} />
     </li>
   );
 }
+
+const Answers = ({ of }: { of: ScoredAnswersDto }) => (
+  <details>
+    <summary>Answers</summary>
+    <AnswerList answers={of.answers} />
+  </details>
+);
 
 interface EntryProps {
   entry: PastReviewDto;
@@ -138,6 +142,12 @@ function PastReview({ entry, color, today, message, edit, onEdit, onSaveNote, on
         ? <NoteEditor value={edit} onChange={onEdit} onCancel={closeEditor}
             onSave={() => (edit.trim() === (entry.note ?? '') ? closeEditor() : void onSaveNote(edit))} />
         : entry.note !== null && <div className="past-note">Work on: {entry.note}</div>}
+      {entry.questions && (
+        <div>
+          <div className="past-note">Questions: {scoreText(entry.questions.score, entry.questions.unanswered)}</div>
+          <Answers of={entry.questions} />
+        </div>
+      )}
       {message !== null && edit === null && (
         <UndoRow key={message} message={message} onUndo={async () => { if (await onUndo()) noteButton.current?.focus(); }} />
       )}

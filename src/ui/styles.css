@@ -135,7 +135,9 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
   margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .panel { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.self-start { align-self: flex-start; }
+.review-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+[data-return-focus]:focus { outline: none; }
+[data-return-focus] strong { color: var(--text); }
 .hint { font-size: 0.85rem; color: var(--muted); margin: 0; }
 .notes-box { background: var(--bg); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .notes-box .label { display: block; margin-bottom: 2px; }

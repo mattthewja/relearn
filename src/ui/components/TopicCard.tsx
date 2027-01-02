@@ -122,7 +122,8 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
           draft={draftOf(drafts, key)} onDraft={(part) => app.setDraft(key, part)}
           waitEnds={(wait) => topics.waitEnds(logDay ?? today, wait)}
           onRate={(rating, wait) => void app.rate(topic.id, rating, wait, logDay)} {...(logDay ? { logDay } : {})}
-          studying={topic.id in app.studying} onQuestions={() => app.studyInReview(topic.id)} />
+          studying={topic.id in app.studying} onQuestions={() => app.studyInReview(topic.id)}
+          onAddQuestion={() => app.setQuestionsOf({ id: topic.id, adding: true })} />
       </Collapse>
     </motion.li>
   );

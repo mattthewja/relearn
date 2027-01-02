@@ -32,7 +32,7 @@ import {
 import { SetReviewNote } from '../application/usecases/setReviewNote';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
 import { GetSubjectColor, SetTopicSubject } from '../application/usecases/setTopicSubject';
-import { KeepStudying, ShowStudy, StartStudy, StepStudy } from '../application/usecases/studyQuestions';
+import { KeepStudying, ShowStudy, StartStudy, StepStudy, StudyInReview } from '../application/usecases/studyQuestions';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
   MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicFiles,
@@ -128,6 +128,7 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       changeQuestion: new ChangeQuestion(workspace),
       deleteQuestion: new DeleteQuestion(workspace),
       startStudy: new StartStudy(workspace, random),
+      studyInReview: new StudyInReview(new StartStudy(workspace, random)),
       stepStudy: new StepStudy(workspace, clock),
       keepStudying: new KeepStudying(random),
       showStudy: new ShowStudy(workspace, clock),

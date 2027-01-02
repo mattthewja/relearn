@@ -7,7 +7,7 @@ import {
   currentNote, dueAfter, isEarlyReview, lastRecall, RATINGS, sectionOf, suggestedWait, type HistoryResult, type Rating, type Section, type Topic,
 } from '../domain/topic';
 import type { Measure, PeriodUnit, ProgressRange } from '../domain/progress';
-import type { AnswerResult, Score, StudySession } from '../domain/questions';
+import { scoreOf, studyForReview, suggestRating, type Answer, type AnswerResult, type Score, type StudySession } from '../domain/questions';
 import type { Theme } from './settings';
 
 export type { AnswerResult, Measure, ProgressRange, StudySession, SubjectColor, SubjectFilter };
@@ -41,6 +41,13 @@ export interface TopicDto {
   readonly workOn: string | null;
   /** How many questions of their own the user has for it. */
   readonly questionCount: number;
+  /** How the questions went for the review being made, once they were answered. */
+  readonly reviewScore: {
+    readonly score: ScoreDto;
+    readonly unanswered: number;
+    /** Null if the user stopped early. */
+    readonly suggested: Rating | null;
+  } | null;
 }
 
 /** How long until the next review, such as 2 months. */
@@ -70,6 +77,8 @@ export interface PastReviewDto {
   readonly recall: string | null;
   /** What the user wanted to work on next, if anything. */
   readonly note: string | null;
+  /** The topic's questions, if they were answered in this review. */
+  readonly questions: ScoredAnswersDto | null;
 }
 
 /** One question as it was asked, and how the user's answer went. */
@@ -80,14 +89,18 @@ export interface AnswerDto {
   readonly text: string | null;
 }
 
-export interface PastStudyDto {
+export interface ScoredAnswersDto {
+  readonly score: ScoreDto;
+  readonly unanswered: number;
+  readonly answers: readonly AnswerDto[];
+}
+
+/** The questions were studied outside a review. */
+export interface PastStudyDto extends ScoredAnswersDto {
   readonly result: 'questions';
   /** Its place among the topic's studies. */
   readonly index: number;
   readonly date: string;
-  readonly score: ScoreDto;
-  readonly unanswered: number;
-  readonly answers: readonly AnswerDto[];
 }
 
 /** How a question went one time it was answered. */
@@ -326,6 +339,14 @@ export interface AboutDto {
 }
 
 /** `reviewDay`: the day a review would be recorded on, if not today. */
+export const toAnswerDto = ({ question, result, text }: Answer): AnswerDto => ({ question, result, text: text ?? null });
+
+function reviewScore(topic: Topic, day: LocalDate): TopicDto['reviewScore'] {
+  const study = studyForReview(topic, day);
+  const score = study && scoreOf(study.answers);
+  return score && { score, unanswered: study.unanswered ?? 0, suggested: study.unanswered ? null : suggestRating(score) };
+}
+
 export function toTopicDto(
   topic: Topic, today: LocalDate, subjectColor: SubjectColor | null, reviewDay = today,
 ): TopicDto {
@@ -348,5 +369,6 @@ export function toTopicDto(
     lastRecall: lastRecall(topic),
     workOn: currentNote(topic),
     questionCount: topic.questions?.length ?? 0,
+    reviewScore: reviewScore(topic, reviewDay),
   };
 }

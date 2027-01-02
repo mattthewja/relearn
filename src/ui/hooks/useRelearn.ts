@@ -68,8 +68,11 @@ export function useRelearn(container: Container) {
   const [noteEdits, setNoteEdits] = useState<NoteEdits>({});
   /** The topic whose past reviews are open. */
   const [pastReviewsOf, setPastReviewsOf] = useState<string | null>(null);
-  /** The topic whose questions are open. fromReview: opened to answer them during its review, which is still open below. */
-  const [questionsOf, setQuestionsOf] = useState<{ readonly id: string; readonly fromReview?: boolean } | null>(null);
+  /**
+   * The topic whose questions are open. During its review, which is still open
+   * below: fromReview to answer them, adding to only write new ones.
+   */
+  const [questionsOf, setQuestionsOf] = useState<{ readonly id: string; readonly fromReview?: boolean; readonly adding?: boolean } | null>(null);
   // By topic. Like the drafts, these stay when the dialog closes.
   const [questionDrafts, setQuestionDrafts] = useState<Readonly<Record<string, QuestionDraft>>>({});
   const [studying, setAllStudying] = useState<Readonly<Record<string, Studying>>>({});
@@ -211,7 +214,8 @@ export function useRelearn(container: Container) {
 
   /** Go straight to answering a topic's questions, or go on where the user was. */
   const studyInReview = (id: string) => {
-    if (!studying[id]) startStudy(id, 'all');
+    const now = studying[id] ?? null;
+    setStudying(id, { text: '', revealed: false, ...now, session: topics.studyInReview(id, now?.session ?? null) });
     setQuestionsOf({ id, fromReview: true });
   };
 

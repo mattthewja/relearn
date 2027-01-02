@@ -12,19 +12,20 @@ import { UndoRow } from './UndoRow';
 /** A topic's own questions: write them, and go through them at any time. */
 export function QuestionsDialog({ app }: { app: Relearn }) {
   const { topics, studying } = app;
-  const { id = null, fromReview = false } = app.questionsOf ?? {};
-  const open = id === null ? undefined : studying[id];
+  const { id = null, fromReview = false, adding = false } = app.questionsOf ?? {};
+  const open = id === null || adding ? undefined : studying[id];
   function close() {
     if (id === null) return;
     // What is unfinished stays for next time. A result that was read, or an empty form, doesn't.
-    const draft = app.questionDrafts[id];
+    const key = adding ? addKey(id) : id;
+    const draft = app.questionDrafts[key];
     if (open?.session.phase === 'done') app.setStudying(id, null);
-    if (draft && !draft.question.trim() && !draft.answer.trim()) app.setQuestionDraft(id, null);
+    if (draft && !draft.question.trim() && !draft.answer.trim()) app.setQuestionDraft(key, null);
     app.setQuestionsOf(null);
   }
   return (
-    <Dialog open={id !== null} title={open ? 'Study questions' : id !== null && topics.questions(id).total === 0 ? 'Add questions' : 'Edit questions'} onClose={close}>
-      {id !== null && (open ? (
+    <Dialog open={id !== null} title={adding ? 'Add a question' : open ? 'Study questions' : id !== null && topics.questions(id).total === 0 ? 'Add questions' : 'Edit questions'} onClose={close}>
+      {id !== null && (adding ? <AddQuestions id={id} app={app} onDone={close} /> : open ? (
         <>
           <p className="past-topic">{topics.questions(id).name}</p>
           <StudyPanel study={topics.study(id, open.session)} text={open.text} revealed={open.revealed}
@@ -41,6 +42,45 @@ export function QuestionsDialog({ app }: { app: Relearn }) {
 }
 
 const NEW: QuestionDraft = { questionId: null, question: '', answer: '' };
+
+/** What is typed during a review is kept apart from a question being edited in the list. */
+const addKey = (id: string) => `${id}+`;
+
+/** Only the form: during a review, the other questions could give away what to write. */
+function AddQuestions({ id, app, onDone }: { id: string; app: Relearn; onDone: () => void }) {
+  const { topics, change } = app;
+  const [added, setAdded] = useState(0);
+  const formRef = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const setDraft = (draft: QuestionDraft | null) => app.setQuestionDraft(addKey(id), draft);
+
+  async function run(action: () => Promise<boolean>) {
+    if (busy.current) return false;
+    busy.current = true;
+    const done = await action();
+    busy.current = false;
+    return done;
+  }
+
+  return (
+    <div ref={formRef}>
+      <p className="past-topic">{topics.questions(id).name}</p>
+      <QuestionForm draft={app.questionDrafts[addKey(id)] ?? NEW} onChange={setDraft} onCancel={onDone} cancelText={added ? 'Done' : 'Cancel'}
+        onSave={async ({ question, answer }) => {
+          const saved = await run(() => change(() => topics.addQuestion(id, question, answer), { inPlace: true }));
+          if (saved) { setDraft(null); setAdded(added + 1); }
+          return saved;
+        }} />
+      {added > 0 && (
+        <UndoRow key={added} message="Question added." takeFocus={false} onUndo={() => void run(() => app.undo({ inPlace: true })).then((done) => {
+          if (!done) return;
+          setAdded(0);
+          formRef.current?.querySelector('textarea')?.focus();
+        })} />
+      )}
+    </div>
+  );
+}
 
 const SORTS: Readonly<Record<QuestionSort, string>> = { newest: 'Newest first', weakest: 'Weakest first', strongest: 'Strongest first' };
 
@@ -173,8 +213,8 @@ function QuestionRow({ question: { question, last, stats, history }, today, onEd
   );
 }
 
-function QuestionForm({ draft, onChange, onSave, onCancel }: {
-  draft: QuestionDraft; onChange: (draft: QuestionDraft) => void; onSave: (draft: QuestionDraft) => Promise<boolean>; onCancel?: () => void;
+function QuestionForm({ draft, onChange, onSave, onCancel, cancelText = 'Cancel' }: {
+  draft: QuestionDraft; onChange: (draft: QuestionDraft) => void; onSave: (draft: QuestionDraft) => Promise<boolean>; onCancel?: () => void; cancelText?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -196,7 +236,7 @@ function QuestionForm({ draft, onChange, onSave, onCancel }: {
         <button type="submit" className="primary" title="Ctrl+Enter" disabled={!draft.question.trim() || !draft.answer.trim()}>
           {draft.questionId === null ? 'Add question' : 'Save question'}
         </button>
-        {onCancel && <button type="button" className="link" onClick={onCancel}>Cancel</button>}
+        {onCancel && <button type="button" className="link" onClick={onCancel}>{cancelText}</button>}
       </div>
     </form>
   );

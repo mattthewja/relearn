@@ -5,7 +5,7 @@ import { GetPastReviews } from '../../src/application/usecases/getPastReviews';
 import { GetQuestions, type GetQuestionsInput } from '../../src/application/usecases/getQuestions';
 import { ListTopics } from '../../src/application/usecases/listTopics';
 import { ReviewTopic } from '../../src/application/usecases/reviewTopic';
-import { KeepStudying, ShowStudy, StartStudy, StepStudy } from '../../src/application/usecases/studyQuestions';
+import { KeepStudying, ShowStudy, StartStudy, StepStudy, StudyInReview } from '../../src/application/usecases/studyQuestions';
 import { UndoLastChange } from '../../src/application/usecases/undoLastChange';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import type { AnswerResult, StudySession } from '../../src/domain/questions';
@@ -114,6 +114,47 @@ test('past reviews show studies between the reviews, with the questions as they 
   // A new question doesn't take over the deleted one's answers.
   await add('New');
   expect(questions().questions).toMatchObject([{ id: 'q2', last: null }]);
+});
+
+test('questions answered in a review suggest a rating, and are saved with that review', async () => {
+  await add('One');
+  await add('Two');
+  const inReview = (session: StudySession | null = null) => new StudyInReview(new StartStudy(workspace, random)).execute({ id: 'a', session });
+  const review = () => new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' });
+  const topic = () => { const { due, later } = new ListTopics(workspace, clock).execute(); return [...due, ...later][0]!; };
+  const past = () => new GetPastReviews(workspace, clock).execute('a').entries;
+  const schedule = () => { const { last, stage, due } = repo.saved[0]!; return { last, stage, due }; };
+  const before = schedule();
+
+  // Studying on its own suggests nothing.
+  await step(await step(start(), 'got'), 'got');
+  expect(topic().reviewScore).toBeNull();
+
+  // Stopping early shows the score, without a suggestion.
+  await step(await step(inReview(), 'got'), 'finish');
+  expect(topic().reviewScore).toMatchObject({ score: { percent: 100 }, unanswered: 1, suggested: null });
+
+  // A session started before counts once it goes on in the review. The last one is used.
+  await step(inReview(await step(start(), 'got')), 'missed');
+  expect(topic().reviewScore).toEqual({ score: { points: 1, answered: 2, percent: 50 }, unanswered: 0, suggested: 'hard' });
+  expect(schedule()).toEqual(before);
+
+  await review();
+  expect(topic().reviewScore).toBeNull();
+  expect(past().map((e) => e.result)).toEqual(['good', 'questions', 'questions']);
+  expect(past()[0]).toMatchObject({ questions: { score: { percent: 50 }, answers: [{ result: 'got' }, { result: 'missed' }] } });
+  await undo();
+  expect(topic().reviewScore).toMatchObject({ suggested: 'hard' });
+  await undo();
+  expect(topic().reviewScore).toMatchObject({ suggested: null });
+});
+
+test('only some of the questions never count for a review', async () => {
+  await add('One');
+  await add('Two');
+  await step(await step(start(), 'got'), 'missed');
+  await step(new StudyInReview(new StartStudy(workspace, random)).execute({ id: 'a', session: start('weak') }), 'got');
+  expect(new ListTopics(workspace, clock).execute().due[0]!.reviewScore).toBeNull();
 });
 
 test('if saving fails, the session can go on from where it was', async () => {

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { TopicDto } from '../../application/dto';
 import type { Draft, DraftWait } from '../drafts';
-import { daysFrom, KIND_LABELS, longDate, relativeDays, shortDate, stepWait } from '../format';
+import { daysFrom, KIND_LABELS, longDate, relativeDays, scoreText, shortDate, stepWait } from '../format';
 
 const RATINGS = ['forgot', 'hard', 'good'] as const;
 type Rating = (typeof RATINGS)[number];
@@ -24,6 +24,8 @@ interface Props {
   onCancel: () => void;
   /** Answer the topic's own questions, and come back. Left out where a past review is logged. */
   onQuestions?: () => void;
+  /** Write a new question, and come back. */
+  onAddQuestion?: () => void;
   /** Some of them are answered already. */
   studying?: boolean;
   /** The review was done on this day: there is nothing to recall any more, only its rating and note. */
@@ -32,7 +34,7 @@ interface Props {
   keepFocus?: boolean;
 }
 
-export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, onQuestions, studying = false, logDay, keepFocus = false }: Props) {
+export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, onCancel, onQuestions, onAddQuestion, studying = false, logDay, keepFocus = false }: Props) {
   // Hidden until asked for: seeing it first would turn recalling into reading.
   const [checking, setChecking] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -68,6 +70,8 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
     return `due ${logDay ? shortDate(due, today) : relativeDays(daysFrom(today, due))}`;
   };
 
+  // The score of the questions, once they were answered for this review.
+  const answered = logDay ? null : topic.reviewScore;
   const wait = stepWait(topic);
   const save = () => {
     if (chosen && (!nextWait || nextDay)) onRate(chosen, nextWait);
@@ -91,16 +95,19 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
             <p className="hint">Then check it against your material. Add notes from ⋯ to see them here next time.</p>
           )}
           {/* After the box: the questions could give away what to write in it. */}
-          {topic.questionCount > 0 && onQuestions && (
-            <button type="button" className="self-start" aria-haspopup="dialog" onClick={onQuestions}>
-              {studying ? 'Continue the questions' : `Answer my questions (${topic.questionCount})`}
-            </button>
-          )}
-          {(topic.notes || topic.lastRecall || topic.workOn) && !checking && (
-            <button type="button" className="self-start" onClick={() => setChecking(true)}>
-              {topic.notes ? 'Check my notes' : topic.lastRecall ? 'Compare with last time' : 'Show what to work on'}
-            </button>
-          )}
+          <div className="review-tools">
+            {topic.questionCount > 0 && onQuestions && (studying || !answered || answered.unanswered > 0) && (
+              <button type="button" aria-haspopup="dialog" onClick={onQuestions}>
+                {studying ? 'Continue the questions' : `Answer my questions (${topic.questionCount})`}
+              </button>
+            )}
+            {(topic.notes || topic.lastRecall || topic.workOn) && !checking && (
+              <button type="button" onClick={() => setChecking(true)}>
+                {topic.notes ? 'Check my notes' : topic.lastRecall ? 'Compare with last time' : 'Show what to work on'}
+              </button>
+            )}
+            {onAddQuestion && <button type="button" aria-haspopup="dialog" onClick={onAddQuestion}>Add a question</button>}
+          </div>
           <AnimatePresence>
             {topic.notes && checking && (
               <motion.div key="notes" className="notes-box" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
@@ -160,9 +167,15 @@ export function ReviewPanel({ topic, today, draft, onDraft, waitEnds, onRate, on
         <>
           <div className="label">How did it go{logDay && ` on ${longDate(logDay, today)}`}?</div>
           {topic.reviewIsEarly && wait && <p className="hint">This review {logDay ? 'was' : 'is'} early, so Good keeps the {wait} wait.</p>}
+          {answered && (
+            <p className="hint" data-return-focus tabIndex={-1}>
+              Your questions: {scoreText(answered.score, answered.unanswered)}.
+              {answered.suggested && <> This suggests <strong>{KIND_LABELS[answered.suggested]}</strong>.</>}
+            </p>
+          )}
           <div className="ratings">
             {RATINGS.map((rating) => (
-              <motion.button key={rating} type="button" data-rating={rating} className={rating === 'good' ? 'primary' : ''}
+              <motion.button key={rating} type="button" data-rating={rating} className={rating === (answered?.suggested ?? 'good') ? 'primary' : ''}
                 whileTap={{ scale: 0.96 }} onClick={() => (rating === 'good' && !topic.suggestedWaits.good ? onRate(rating, null) : onDraft({ rating }))}>
                 <span className="rating-name">{KIND_LABELS[rating]}</span>
                 <span className="rating-next">{outcome(rating)}</span>

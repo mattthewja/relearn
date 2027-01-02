@@ -25,7 +25,7 @@ import type { SetNextDate } from '../../application/usecases/setNextDate';
 import type { SetReviewNote } from '../../application/usecases/setReviewNote';
 import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
 import type { GetSubjectColor, SetTopicSubject } from '../../application/usecases/setTopicSubject';
-import type { KeepStudying, ShowStudy, StartStudy, StepStudy } from '../../application/usecases/studyQuestions';
+import type { KeepStudying, ShowStudy, StartStudy, StepStudy, StudyInReview } from '../../application/usecases/studyQuestions';
 import type { UndoLastChange } from '../../application/usecases/undoLastChange';
 import { DomainError } from '../../domain/errors';
 import { isLocalDate } from '../../domain/localDate';
@@ -66,6 +66,7 @@ export interface TopicUseCases {
   readonly changeQuestion: ChangeQuestion;
   readonly deleteQuestion: DeleteQuestion;
   readonly startStudy: StartStudy;
+  readonly studyInReview: StudyInReview;
   readonly stepStudy: StepStudy;
   readonly keepStudying: KeepStudying;
   readonly showStudy: ShowStudy;
@@ -264,6 +265,11 @@ export class TopicController {
   /** Go through all of a topic's questions, or only those missed or partly known last time. */
   startStudy(id: string, scope: 'all' | 'weak'): StudySession {
     return this.useCases.startStudy.execute({ id, scope });
+  }
+
+  /** Go through all of them as part of a review, or go on with `session`. The score is then saved with the review. */
+  studyInReview(id: string, session: StudySession | null): StudySession {
+    return this.useCases.studyInReview.execute({ id, session });
   }
 
   /** The user's own rating of their answer: missed, partly or got. */

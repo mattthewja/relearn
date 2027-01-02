@@ -42,7 +42,8 @@ it**. You see a score at the end, and can keep studying: what you don't know yet
 comes back, mixed with questions you got.
 **Edit questions** in the same menu lists them, with a search and how you have done
 on each, and can put your weakest first. Studying questions never changes when the topic is due. You can also start them
-from a review, after writing down what you remember.
+from a review, after writing down what you remember: your score then suggests Good,
+Hard or Forgot, and is saved with the review. The choice stays yours.
 
 Taking several courses? Give each topic a **subject**, when you add it or from its
 ⋯ menu, and show one subject at a time with the buttons at the top. Each subject
