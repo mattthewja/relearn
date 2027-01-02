@@ -28,9 +28,13 @@ const keyOf = (subject: string | null) => subject && subject.trim().normalize('N
 
 const isColor = (color: string | undefined): color is SubjectColor => SUBJECT_COLORS.includes(color as SubjectColor);
 
-/** The first color used least, so colors only repeat once all are taken. */
-function nextColor(used: readonly SubjectColor[]): SubjectColor {
-  const uses = (color: SubjectColor) => used.filter((c) => c === color).length;
+/**
+ * The first color used least, so colors only repeat once all are taken.
+ * `shown`: those of subjects not archived, which matter most.
+ */
+function nextColor(used: readonly SubjectColor[], shown: readonly SubjectColor[] = []): SubjectColor {
+  const count = (colors: readonly SubjectColor[], color: SubjectColor) => colors.filter((c) => c === color).length;
+  const uses = (color: SubjectColor) => count(shown, color) * 1000 + count(used, color);
   return SUBJECT_COLORS.reduce((best, color) => (uses(color) < uses(best) ? color : best));
 }
 
@@ -51,6 +55,11 @@ export function subjectsOf(topics: readonly Topic[]): Subject[] {
   return sorted.map(([key, name]) => ({ name, color: colors.get(key)! }));
 }
 
+/** The subjects with a topic that isn't archived. */
+export function activeSubjects(topics: readonly Topic[]): Subject[] {
+  return subjectsOf(topics).filter(({ name }) => topics.some((t) => !t.archived && inSubject(t, { name })));
+}
+
 /** Finds the color of a topic's subject; null for topics without one. */
 export function colorFinder(topics: readonly Topic[]): (topic: Topic) => SubjectColor | null {
   const byKey = new Map(subjectsOf(topics).map(({ name, color }) => [keyOf(name), color]));
@@ -61,12 +70,13 @@ export function colorFinder(topics: readonly Topic[]): (topic: Topic) => Subject
 export function subjectFor(topic: Topic, text: string, topics: readonly Topic[]): Subject | null {
   const name = text.trim();
   if (!name) return null;
-  const others = subjectsOf(topics.filter((t) => t.id !== topic.id));
+  const rest = topics.filter((t) => t.id !== topic.id);
+  const others = subjectsOf(rest);
   const used = others.find((s) => keyOf(s.name) === keyOf(name));
   if (used) return used;
   // The only topic in a subject can change how it is written, and keeps the color.
   const own = subjectsOf(topics).find((s) => keyOf(s.name) === keyOf(name));
-  return { name, color: own?.color ?? nextColor(others.map((s) => s.color)) };
+  return { name, color: own?.color ?? nextColor(others.map((s) => s.color), activeSubjects(rest).map((s) => s.color)) };
 }
 
 /**
@@ -87,11 +97,11 @@ export function inSubject(topic: Topic, filter: SubjectFilter): boolean {
   return filter === null || keyOf(subjectOf(topic)) === keyOf(filter.name);
 }
 
-/** The filter to use for these topics: everything, if no topic is left that it would show or no subject is in use. */
+/** The filter to use for these topics: everything, if only archived topics or none are left in it, or no subject is in use. */
 export function usableFilter(topics: readonly Topic[], filter: SubjectFilter): SubjectFilter {
   if (filter === null) return null;
-  const subjects = subjectsOf(topics);
-  if (filter.name === null) return subjects.length > 0 && topics.some((t) => subjectOf(t) === null) ? filter : null;
+  const subjects = activeSubjects(topics);
+  if (filter.name === null) return subjects.length > 0 && topics.some((t) => !t.archived && subjectOf(t) === null) ? filter : null;
   const found = subjects.find((s) => keyOf(s.name) === keyOf(filter.name));
   return found ? { name: found.name } : null;
 }

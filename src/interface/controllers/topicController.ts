@@ -5,6 +5,7 @@ import type {
 } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
+import type { ArchiveSubject, ArchiveTopic } from '../../application/usecases/archiveTopics';
 import type { DeleteRecall } from '../../application/usecases/deleteRecall';
 import type { GetCalendarMonth } from '../../application/usecases/getCalendarMonth';
 import type { GetPastReviews } from '../../application/usecases/getPastReviews';
@@ -51,6 +52,8 @@ export interface TopicUseCases {
   readonly setNotes: SetTopicNotes;
   readonly setSubject: SetTopicSubject;
   readonly subjectColor: GetSubjectColor;
+  readonly archive: ArchiveTopic;
+  readonly archiveSubject: ArchiveSubject;
   readonly remove: DeleteTopic;
   readonly undo: UndoLastChange;
 }
@@ -196,6 +199,23 @@ export class TopicController {
 
   /** Every color a subject can have. */
   readonly subjectColors: readonly SubjectColor[] = SUBJECT_COLORS;
+
+  archive(id: string): Promise<ChangeDto> {
+    return run(() => this.useCases.archive.execute({ id, archived: true }));
+  }
+
+  restore(id: string): Promise<ChangeDto> {
+    return run(() => this.useCases.archive.execute({ id, archived: false }));
+  }
+
+  /** Every topic in the subject at once. */
+  archiveSubject(subject: string): Promise<ChangeDto> {
+    return run(() => this.useCases.archiveSubject.execute({ subject, archived: true }));
+  }
+
+  restoreSubject(subject: string): Promise<ChangeDto> {
+    return run(() => this.useCases.archiveSubject.execute({ subject, archived: false }));
+  }
 
   remove(id: string): Promise<ChangeDto> {
     return run(() => this.useCases.remove.execute({ id }));

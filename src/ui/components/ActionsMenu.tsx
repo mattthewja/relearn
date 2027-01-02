@@ -16,6 +16,7 @@ interface Actions {
   onLog: () => void;
   onChangeDate: () => void;
   onRestart: () => void;
+  onArchive: () => void;
   onDelete: () => void;
 }
 
@@ -138,12 +139,18 @@ function Menu({ topic, canLog, buttonRef, onClose, ...on }: Actions & { buttonRe
       <button {...item} onClick={choose(on.onNotes)}>{topic.notes ? 'Edit notes' : 'Add notes'}</button>
       <hr />
       <button {...item} aria-haspopup="dialog" onClick={choose(on.onPastReviews)}>Past reviews</button>
-      <button {...item} disabled={!canLog} onClick={choose(on.onLog)}
-        title={canLog ? undefined : 'Already studied or reviewed today'}>Log a past review</button>
+      {/* An archived topic's schedule stands still; its card has Restore. */}
+      {topic.section !== 'archived' && (
+        <>
+          <button {...item} disabled={!canLog} onClick={choose(on.onLog)}
+            title={canLog ? undefined : 'Already studied or reviewed today'}>Log a past review</button>
+          <hr />
+          <button {...item} onClick={choose(on.onChangeDate)}>Change next date</button>
+          <button {...item} onClick={choose(on.onRestart)}>Restart at 1 day</button>
+        </>
+      )}
       <hr />
-      <button {...item} onClick={choose(on.onChangeDate)}>Change next date</button>
-      <button {...item} onClick={choose(on.onRestart)}>Restart at 1 day</button>
-      <hr />
+      {topic.section !== 'archived' && <button {...item} onClick={choose(on.onArchive)}>Archive</button>}
       <button {...item} className="danger" onClick={choose(on.onDelete)}>Delete</button>
     </motion.div>
   );

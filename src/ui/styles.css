@@ -219,6 +219,9 @@ input[type="time"], select {
   padding: 3px 12px; border-radius: 999px; font-size: 0.9rem; color: var(--muted);
   display: flex; align-items: center; gap: 6px; max-width: 200px;
 }
+/* The subject buttons are rounded; this one does something else. */
+.subject-filter button.link { margin-left: auto; padding: 3px 6px; border-radius: 8px; }
+.restore-subjects button { display: flex; align-items: center; gap: 6px; max-width: 100%; }
 .subject-name { overflow: hidden; text-overflow: ellipsis; }
 .subject-filter button[aria-pressed="true"] {
   color: var(--accent); border-color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, var(--card));

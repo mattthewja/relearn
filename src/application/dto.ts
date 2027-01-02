@@ -69,10 +69,15 @@ export interface TopicListDto {
   readonly total: number;
   readonly due: readonly TopicDto[];
   readonly later: readonly TopicDto[];
+  readonly archived: readonly TopicDto[];
   readonly canUndo: boolean;
-  /** Every subject in use, by name, whatever is shown. */
+  /** Every subject with a topic that isn't archived, by name, whatever is shown. */
   readonly subjects: readonly SubjectDto[];
-  /** True if some topic has no subject. */
+  /** True if any topic has a subject, archived or not. */
+  readonly usesSubjects: boolean;
+  /** The subjects of the topics in `archived`, and how many each has there. */
+  readonly archivedSubjects: readonly (SubjectDto & { readonly count: number })[];
+  /** True if some topic that isn't archived has no subject. */
   readonly someWithoutSubject: boolean;
   /** The filter these lists really follow: null, everything, if the one asked for has no topics any more. */
   readonly subjectFilter: SubjectFilter;
@@ -138,6 +143,9 @@ export type ChangeDto =
   | { readonly kind: 'subject-recolored'; readonly subject: string }
   | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
   | { readonly kind: 'recall-deleted' | 'review-note-saved' | 'review-note-removed'; readonly name: string }
+  /** archived false: restored. */
+  | { readonly kind: 'archived'; readonly archived: boolean; readonly name: string; readonly due: string }
+  | { readonly kind: 'subject-archived'; readonly archived: boolean; readonly subject: string; readonly count: number }
   | { readonly kind: 'deleted'; readonly name: string }
   | { readonly kind: 'imported'; readonly mode: ImportMode; readonly count: number }
   /** review: when a review was undone, which topic it was of and what had been written in it. */

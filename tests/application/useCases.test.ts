@@ -3,6 +3,7 @@ import { ReadOnlyError, TopicsUnreadableError } from '../../src/application/erro
 import type { Clock, IdGenerator, TopicRepository } from '../../src/application/ports';
 import { TopicWorkspace } from '../../src/application/topicWorkspace';
 import { AddTopic } from '../../src/application/usecases/addTopic';
+import { ArchiveSubject, ArchiveTopic } from '../../src/application/usecases/archiveTopics';
 import { CheckDailyReminder } from '../../src/application/usecases/checkDailyReminder';
 import { DeleteRecall } from '../../src/application/usecases/deleteRecall';
 import { DeleteTopic } from '../../src/application/usecases/deleteTopic';
@@ -609,5 +610,93 @@ describe('subjects', () => {
     const loggable = new ListLoggableTopics(workspace, clock).execute({ day: d('2027-01-18'), subject: { name: 'Biology' } });
     expect([...loggable.list.due, ...loggable.list.later].map((t) => t.id)).toEqual(['a']);
     expect(loggable.unavailable).toEqual([]);
+  });
+});
+
+describe('archiving', () => {
+  const archive = (id: string, archived = true) => new ArchiveTopic(workspace).execute({ id, archived });
+  const archiveSubject = (subject: string, archived = true) => new ArchiveSubject(workspace).execute({ subject, archived });
+  const set = (id: string, subject: string) => new SetTopicSubject(workspace).execute({ id, subject });
+  const list = (input: Parameters<ListTopics['execute']>[0] = {}) => new ListTopics(workspace, clock).execute(input);
+  const ids = ({ due, later, archived }: ReturnType<typeof list>) => [due, later, archived].map((part) => part.map((t) => t.id));
+  const undo = () => new UndoLastChange(workspace).execute();
+
+  test('an archived topic leaves the lists, is found by search, and comes back as it was', async () => {
+    expect(await archive('a')).toEqual({ kind: 'archived', archived: true, name: 'Photosynthesis', due: '2027-01-20' });
+    expect(ids(list())).toEqual([[], ['c', 'b'], ['a']]);
+    expect(list().total).toBe(3);
+    expect(ids(list({ query: 'photo' }))).toEqual([[], [], ['a']]);
+    expect((await repo.load())[0]).toEqual({ ...seed[0], archived: true });
+    // Its date passes meanwhile: due now once restored.
+    clock.moment = new Date(2027, 1, 20, 10);
+    await archive('a', false);
+    expect((await repo.load())[0]).toEqual(seed[0]);
+    expect(list().due.map((t) => t.id)).toContain('a');
+    await undo();
+    expect(list().archived.map((t) => t.id)).toEqual(['a']);
+    await undo();
+    expect(list().archived).toEqual([]);
+  });
+
+  test('it does not count for the reminder', async () => {
+    const notifier = new MemoryNotifier();
+    const settings = new MemorySettingsRepository({ ...DEFAULT_SETTINGS, reminderTime: parseTimeOfDay('09:00') });
+    await archive('a');
+    expect(await new CheckDailyReminder(workspace, settings, notifier, clock).execute()).toBe(false);
+    await archive('a', false);
+    expect(await new CheckDailyReminder(workspace, settings, notifier, clock).execute()).toBe(true);
+  });
+
+  test('the calendar keeps what was done, without the coming review', async () => {
+    await new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' });
+    await archive('a');
+    const kinds = new GetCalendarMonth(workspace, clock).execute().days
+      .flatMap((day) => day.entries.filter((e) => e.topicId === 'a').map((e) => e.kind));
+    expect(kinds).toEqual(['good']);
+    expect(ids(list({ on: d('2027-01-20') }))).toEqual([[], [], ['a']]);
+    expect(ids(list({ on: d('2027-01-27') }))).toEqual([[], [], []]);
+  });
+
+  test('its schedule cannot change until it is restored, but it can be edited and deleted', async () => {
+    await archive('a');
+    const refused = 'Restore it first';
+    await expect(new ReviewTopic(workspace, clock).execute({ id: 'a', rating: 'good' })).rejects.toThrow(refused);
+    await expect(new LogPastReview(workspace, clock).execute({ id: 'a', rating: 'good', day: d('2027-01-18') })).rejects.toThrow(refused);
+    await expect(new SetNextDate(workspace, clock).execute({ id: 'a', date: d('2027-01-25') })).rejects.toThrow(refused);
+    const loggable = new ListLoggableTopics(workspace, clock).execute({ day: d('2027-01-19') });
+    expect([...ids(loggable.list).flat(), ...loggable.unavailable.map((t) => t.topicId)]).not.toContain('a');
+    await new SetTopicNotes(workspace).execute({ id: 'a', notes: 'Ch. 3' });
+    expect(list().archived[0]).toMatchObject({ notes: 'Ch. 3', section: 'archived' });
+    await new DeleteTopic(workspace).execute({ id: 'a' });
+    expect(list().archived).toEqual([]);
+  });
+
+  test('a whole subject is one change, both ways', async () => {
+    await set('a', 'Biology');
+    await set('c', 'Biology');
+    await set('b', 'History');
+    expect(await archiveSubject('biology')).toEqual({ kind: 'subject-archived', archived: true, subject: 'Biology', count: 2 });
+    // Nothing of it is left to show, so the filter goes too.
+    const all = list({ subject: { name: 'Biology' } });
+    expect(ids(all)).toEqual([[], ['b'], ['c', 'a']]);
+    expect(all).toMatchObject({
+      subjects: [{ name: 'History', color: 'orange' }], subjectFilter: null, usesSubjects: true, someWithoutSubject: false,
+      archivedSubjects: [{ name: 'Biology', color: 'blue', count: 2 }],
+    });
+    await expect(archiveSubject('Biology')).rejects.toThrow('nothing to archive');
+    await undo();
+    expect(list().archived).toEqual([]);
+    await archive('a');
+    expect(await archiveSubject('Biology')).toMatchObject({ count: 1 });
+    expect(await archiveSubject('Biology', false)).toEqual({ kind: 'subject-archived', archived: false, subject: 'Biology', count: 2 });
+    expect(ids(list({ subject: { name: 'Biology' } }))).toEqual([['a'], ['c'], []]);
+  });
+
+  test('a new subject avoids the colors being shown before those of archived ones', async () => {
+    await set('a', 'Biology');
+    await set('b', 'History');
+    await archive('a');
+    await set('c', 'Art');
+    expect(list().subjects.map((s) => s.color)).toEqual(['green', 'orange']);
   });
 });

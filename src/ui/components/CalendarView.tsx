@@ -22,7 +22,7 @@ interface Props {
 /** Months to pick a day from. The day filters the topic lists, which are the same as in Lists. */
 export function CalendarView({ app, list, canAdd }: Props) {
   const { today, subjectFilter } = list;
-  const bySubject = list.subjects.length > 0;
+  const bySubject = list.usesSubjects;
   const { topics, settings, panel, setPanel, change } = app;
   const [selected, setSelected] = useState(today);
   // The window can stay open for days: today stays picked when it becomes another day.
@@ -56,7 +56,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
   const selectedDay = month(monthIndexOf(selected)).days.find((d) => d.date === selected)!;
 
   const dayList = topics.onDay(selectedDay.date, subjectFilter);
-  const onThisDay = new Set([...dayList.due, ...dayList.later].map((topic) => topic.id));
+  const onThisDay = new Set([...dayList.due, ...dayList.later, ...dayList.archived].map((topic) => topic.id));
   const doneThatDay = new Map<string, CalendarEntryDto['kind'][]>();
   for (const { topicId, kind } of selectedDay.entries) {
     if (kind !== 'due') doneThatDay.set(topicId, [...(doneThatDay.get(topicId) ?? []), kind]);
@@ -141,7 +141,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
           <p className="hint">Reminder at {clockTime(settings.reminderTime)}</p>
         )}
         {/* Today's topics are reviewed from the lists, or early. */}
-        {selectedDay.date < today && everything.total > 0 && (
+        {selectedDay.date < today && everything.due.length + everything.later.length > 0 && (
           <div className="more-topics">
             <button type="button" aria-expanded={logOpen} onClick={() => {
               if (panel?.logDay) setPanel(null);
@@ -157,7 +157,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
               setEarlyOpen(!earlyOpen);
             }}>Review early ({coming.length})</button>
             <Collapse open={earlyOpen}>
-              <TopicLists id="early" list={{ ...everything, due: [], later: coming }} app={app} />
+              <TopicLists id="early" list={{ ...everything, due: [], later: coming, archived: [] }} app={app} />
             </Collapse>
           </div>
         )}

@@ -19,6 +19,8 @@ export interface Topic {
   readonly subject?: string;
   /** The color of that subject, the same on all its topics. */
   readonly subjectColor?: string;
+  /** Put away: never due, but everything about it is kept. Left out when it isn't. */
+  readonly archived?: boolean;
   /** What was done on which day, oldest first. Left out when empty (data from before it was kept). */
   readonly history?: readonly HistoryEntry[];
 }
@@ -52,15 +54,17 @@ export interface DayMark {
 
 /**
  * Every calendar day a topic belongs to: what was done, oldest first, then the
- * waiting review on its due date, or on today if it is late.
+ * waiting review on its due date, or on today if it is late. An archived
+ * topic has none waiting.
  */
 export function dayMarks(topic: Topic, today: LocalDate): DayMark[] {
   const done = (topic.history ?? []).map(({ date, result }): DayMark => ({ date, kind: result }));
+  if (topic.archived) return done;
   return [...done, { date: topic.due < today ? today : topic.due, kind: 'due' }];
 }
 
 /** Which list a topic belongs in. */
-export type Section = 'due' | 'later';
+export type Section = 'due' | 'later' | 'archived';
 
 export const MAX_NAME_LENGTH = 200;
 export const MAX_NOTES_LENGTH = 5000;
@@ -133,6 +137,7 @@ export function suggestedWait(topic: Topic, rating: Rating, day: LocalDate): Wai
  * What the user wrote is kept with the review.
  */
 export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text: ReviewText = {}, wait?: Wait): Topic {
+  requireActive(topic);
   const recall = cleanText(text.recall, 'What you write', MAX_RECALL_LENGTH);
   const note = cleanNote(text.note);
   const due = dueAfter(topic, rating, today) ?? (wait && dateAfter(today, wait));
@@ -143,9 +148,9 @@ export function reviewTopic(topic: Topic, rating: Rating, today: LocalDate, text
   );
 }
 
-/** A review can't be logged before the topic's latest study or review. */
+/** A review can't be logged before the topic's latest study or review, or while it is archived. */
 export function canLogReview(topic: Topic, day: LocalDate): boolean {
-  return day >= topic.last;
+  return !topic.archived && day >= topic.last;
 }
 
 /**
@@ -155,6 +160,7 @@ export function canLogReview(topic: Topic, day: LocalDate): boolean {
  */
 export function logReview(topic: Topic, rating: Rating, day: LocalDate, today: LocalDate, note?: string, wait?: Wait): Topic {
   if (day > today) throw new DomainError('The review day cannot be in the future.');
+  requireActive(topic);
   if (!canLogReview(topic, day)) throw new DomainError('This topic was studied or reviewed after that day.');
   return reviewTopic(topic, rating, day, note === undefined ? {} : { note }, wait);
 }
@@ -206,13 +212,26 @@ export function removeRecall(topic: Topic, index: number): Topic {
 
 /** Change the next date by hand. Today makes the topic due now. */
 export function setNextDate(topic: Topic, date: LocalDate, today: LocalDate): Topic {
+  requireActive(topic);
   if (date < today) throw new DomainError('The next date cannot be in the past.');
   return { ...topic, due: date };
 }
 
 /** Start over at the 1-day step, from today. */
 export function restartTopic(topic: Topic, today: LocalDate): Topic {
+  requireActive(topic);
   return withHistory({ ...topic, last: today, stage: 0, due: dueFor(0, today)! }, { date: today, result: 'studied' });
+}
+
+/** An archived topic's schedule doesn't change until it is restored. */
+function requireActive(topic: Topic): void {
+  if (topic.archived) throw new DomainError('This topic is archived. Restore it first.');
+}
+
+/** Put a topic away, or bring it back with the same step and date. If that date has passed, it is due now. */
+export function setArchived(topic: Topic, archived: boolean): Topic {
+  const { archived: _old, ...rest } = topic;
+  return archived ? { ...rest, archived } : rest;
 }
 
 export function renameTopic(topic: Topic, name: string): Topic {
@@ -228,6 +247,7 @@ export function setNotes(topic: Topic, notes: string): Topic {
 }
 
 export function sectionOf(topic: Topic, today: LocalDate): Section {
+  if (topic.archived) return 'archived';
   return topic.due <= today ? 'due' : 'later';
 }
 
@@ -269,6 +289,7 @@ export function validateTopics(data: unknown): Topic[] {
     if (r.notes !== undefined && typeof r.notes !== 'string') throw new DomainError(`${where} has invalid notes.`);
     if (r.subject !== undefined && typeof r.subject !== 'string') throw new DomainError(`${where} has an invalid subject.`);
     if (r.subjectColor !== undefined && typeof r.subjectColor !== 'string') throw new DomainError(`${where} has an invalid subject color.`);
+    if (r.archived !== undefined && typeof r.archived !== 'boolean') throw new DomainError(`${where} has an invalid "archived" value.`);
     if (r.history !== undefined && !(Array.isArray(r.history) && r.history.every(isHistoryEntry))) {
       throw new DomainError(`${where} has an invalid history.`);
     }

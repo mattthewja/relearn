@@ -15,7 +15,7 @@ const topic = (id: string, name: string): Topic => ({
   history: [{ date: d('2027-01-18'), result: 'studied' }, { date: d('2027-01-19'), result: 'forgot', recall: `${name}?`, note: 'all of it' }],
 });
 const mine = [topic('a', 'Enzymes'), topic('b', 'Mitosis')];
-const file = [{ ...topic('b', 'Mitosis from the file'), stage: 3 as const }, topic('c', 'Osmosis')];
+const file = [{ ...topic('b', 'Mitosis from the file'), stage: 3 as const }, { ...topic('c', 'Osmosis'), archived: true }];
 
 let repo: MemoryTopicRepository;
 let workspace: TopicWorkspace;
