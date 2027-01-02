@@ -1,7 +1,7 @@
 {
   "name": "relearn",
   "productName": "Relearn",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A tiny desktop app that tells you when to return to a study topic.",
   "private": true,
   "type": "module",
