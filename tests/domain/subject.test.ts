@@ -57,6 +57,7 @@ describe('subjects', () => {
   test('saved topics load with or without one', () => {
     expect(validateTopics([topic('a'), topic('b', 'Art')]).map((t) => t.subject)).toEqual([undefined, 'Art']);
     expect(() => validateTopics([{ ...topic('a'), subject: 3 }])).toThrow('invalid subject');
+    expect(() => validateTopics([{ ...topic('a'), archived: 'yes' }])).toThrow('invalid "archived"');
   });
 });
 
@@ -80,6 +81,11 @@ describe('subject colors', () => {
     const topics = [topic('a', 'Art', 'blue'), topic('b', 'art', 'blue'), topic('c', 'History', 'red'), topic('d')];
     expect(assignSubject(topics, topics[0]!, 'Art', 'teal').map((t) => t.subjectColor)).toEqual(['teal', 'teal', 'red', undefined]);
     expect(assignSubject(topics, topics[3]!, 'History', 'pink').map((t) => t.subjectColor)).toEqual(['blue', 'blue', 'pink', 'pink']);
+  });
+
+  test('once all colors are used, a new subject takes one only archived subjects have', () => {
+    const topics = SUBJECT_COLORS.map((color, i) => ({ ...topic(`t${i}`, `Subject ${i}`, color), ...(i === 4 ? { archived: true } : {}) }));
+    expect(subjectFor(topic('new'), 'Art', topics)?.color).toBe(SUBJECT_COLORS[4]);
   });
 
   test('a missing or unknown saved color gets a free one, and the first topic decides', () => {

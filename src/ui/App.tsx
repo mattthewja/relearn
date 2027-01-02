@@ -2,6 +2,7 @@ import { MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import type { Container } from '../composition/container';
 import { AddTopicForm } from './components/AddTopicForm';
+import { ArchivedTopics } from './components/ArchivedTopics';
 import { CalendarView } from './components/CalendarView';
 import { Intro } from './components/Intro';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
@@ -48,7 +49,7 @@ export function App({ container }: { container: Container }) {
   if (!list) return null;
   const ready = status.kind === 'ready';
   const searching = query.trim() !== '';
-  const shown = list.due.length + list.later.length;
+  const shown = list.due.length + list.later.length + list.archived.length;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -74,7 +75,8 @@ export function App({ container }: { container: Container }) {
           <LoadErrorBanner location={status.location} reason={status.reason} onShowFile={() => void app.revealDataFile()} />
         )}
 
-        <SubjectFilterBar list={list} onChange={app.showSubject} />
+        <SubjectFilterBar list={list} onChange={app.showSubject}
+          onArchive={(subject) => void change(() => topics.archiveSubject(subject))} />
 
         {view === 'calendar' ? (
           <CalendarView app={app} list={list} canAdd={ready} />
@@ -91,8 +93,9 @@ export function App({ container }: { container: Container }) {
             {ready && list.total === 0 && <Intro />}
             {searching && shown === 0 && <p className="empty">No topics match your search{withinSubject(list.subjectFilter)}.</p>}
 
-            <TopicLists id="lists" list={list} app={app}
+            <TopicLists id="lists" list={{ ...list, archived: [] }} app={app}
               {...(list.total > 0 && !searching ? { nothingDueText: list.subjectFilter ? `Nothing due${withinSubject(list.subjectFilter)}.` : 'Nothing due. Nice work.' } : {})} />
+            <ArchivedTopics list={list} app={app} searching={searching} />
           </>
         )}
 
@@ -109,7 +112,7 @@ export function App({ container }: { container: Container }) {
         )}
       </main>
       <PastReviewsDialog past={app.pastReviewsOf === null ? null : topics.pastReviews(app.pastReviewsOf)}
-        bySubject={list.subjects.length > 0} noteEdits={app.noteEdits} onNoteEdit={app.setNoteEdit}
+        bySubject={list.usesSubjects} noteEdits={app.noteEdits} onNoteEdit={app.setNoteEdit}
         onSaveNote={(id, index, note) => change(() => topics.setReviewNote(id, index, note), { inPlace: true })}
         onDeleteText={(id, index) => change(() => topics.deleteRecall(id, index), { inPlace: true })}
         onUndo={() => undo({ inPlace: true })}

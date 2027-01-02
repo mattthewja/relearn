@@ -65,6 +65,15 @@ changed for the whole subject in the same editor. It is saved on every topic in
 the subject, so it is exported and undone with them. The values in `styles.css`
 were picked to stay apart with red-green color blindness: don't change one alone.
 
+Archive: a topic (⋯ menu) or every topic in the shown subject, as one undoable
+change. An archived topic is never due, isn't counted in the reminder, has no
+ring on the calendar, and its schedule can't change until it is restored
+(`requireActive`); what was done stays on the calendar. Its card has Restore
+in place of Review. Lists shows archived topics behind Show archived, and search finds
+them. Restoring keeps the step and date, so it may be due at once. Subjects
+with only archived topics leave the row of subjects (`activeSubjects`) but keep
+their color.
+
 Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 `history`, newest first, with what was written. The text of one review can be
 deleted, and its note added, changed or removed; its rating and the schedule
@@ -191,7 +200,7 @@ Rules:
 from 0.4.0 and earlier; it is filled in when loading. `notes`, and `subject` with `subjectColor` (from 0.6.0), are optional and left out when empty.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
-existed have none. A review's optional `recall` is what the user wrote, at most
+existed have none. `archived` is `true` or left out (from 0.6.0). A review's optional `recall` is what the user wrote, at most
 5,000 characters, and `note` what to work on next, at most 500. Both are left out
 when empty (from 0.4.0).
 

@@ -37,6 +37,10 @@ Taking several courses? Give each topic a **subject**, when you add it or from i
 ⋯ menu, and show one subject at a time with the buttons at the top. Each subject
 has its own color, which you can change. The daily reminder still covers every topic.
 
+Finished a course? **Archive** its topics one by one from their ⋯ menus, or all at
+once while its subject is shown. They stop asking for reviews, and their notes and
+past reviews stay. **Show archived** at the bottom of Lists lets you restore them.
+
 Relearn opens with the **Calendar**. Scroll through the months to see each review
 you did, with a shape for how it went (circle Good, triangle Hard, cross Forgot,
 diamond for a topic you studied), and the reviews coming up as rings. Once you

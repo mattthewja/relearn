@@ -27,6 +27,7 @@ interface Props {
 
 function Meta({ topic, today }: { topic: TopicDto; today: string }) {
   const { due, daysUntilDue: days } = topic;
+  if (topic.section === 'archived') return <>Archived · last studied {shortDate(topic.lastReviewed, today)}</>;
   if (topic.section === 'due') {
     const when = days === 0 ? 'Due today' : `Due ${shortDate(due, today)}`;
     const late = -days;
@@ -70,14 +71,17 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
             : <div className="topic-name">{topic.name}</div>}
           {done.length > 0 && (
             <div className="topic-done">
-              {done.map((kind, i) => <span key={i}><Mark kind={kind} color={app.list?.subjects.length ? topic.subjectColor : undefined} />{KIND_LABELS[kind]}</span>)}
+              {done.map((kind, i) => <span key={i}><Mark kind={kind} color={app.list?.usesSubjects ? topic.subjectColor : undefined} />{KIND_LABELS[kind]}</span>)}
             </div>
           )}
           <div className="topic-meta">{topic.subject && <><span className="topic-subject"><SubjectDot color={topic.subjectColor} />{topic.subject}</span> · </>}<Meta topic={topic} today={today} /></div>
           {topic.workOn && !open('review') && <div className="topic-notes work-on">Work on: {topic.workOn}</div>}
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
-        {!open('review') && (
+        {topic.section === 'archived' ? (
+          <motion.button type="button" aria-label={`Restore ${topic.name}`} whileTap={{ scale: 0.96 }}
+            onClick={() => change(() => topics.restore(topic.id))}>Restore</motion.button>
+        ) : !open('review') && (
           <motion.button type="button" className={topic.section === 'due' ? 'primary' : ''}
             aria-label={`${started ? 'Continue review of' : logDay ? 'Log review of' : 'Review'} ${topic.name}`} whileTap={{ scale: 0.96 }} onClick={() => show('review')}>
             {started ? 'Continue review' : reviewText}
@@ -91,6 +95,7 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
           onLog={() => show(logDay ? 'review' : 'log')}
           onChangeDate={() => show('date')}
           onRestart={() => change(() => topics.restart(topic.id))}
+          onArchive={() => change(() => topics.archive(topic.id))}
           onDelete={() => change(() => topics.remove(topic.id))} />
       </div>
 

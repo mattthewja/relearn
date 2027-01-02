@@ -10,6 +10,9 @@ Notable changes to Relearn are recorded here. The format follows
 - Give a topic a subject, such as a course, when you add it or from its ⋯ menu.
   Then show one subject at a time, in Calendar and Lists. Reminders still cover
   every topic.
+- Archive a topic you are done with, from its ⋯ menu, or a whole subject while it
+  is shown. It stops asking for reviews and keeps its notes, history and place on
+  the calendar. **Show archived** at the bottom of Lists brings topics back.
 - Each subject has a color, which you can change from a topic's ⋯ menu.
 
 ### Changed

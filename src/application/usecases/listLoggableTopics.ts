@@ -16,7 +16,7 @@ export interface ListLoggableTopicsInput {
   readonly subject?: SubjectFilter;
 }
 
-/** The topics a review on `day` can be logged for, in the usual lists, and why the others can't be chosen. */
+/** The topics a review on `day` can be logged for, in the usual lists, and why the others can't be chosen. Archived ones are left out. */
 export class ListLoggableTopics {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 
@@ -26,14 +26,14 @@ export class ListLoggableTopics {
     const unavailable: UnavailableTopicDto[] = [];
     const named = nameMatches(query);
     const facts = subjectFacts(this.workspace.all, subject);
-    const matches = (t: Topic) => named(t) && inSubject(t, facts.subjectFilter) && (id === undefined || t.id === id);
+    const matches = (t: Topic) => !t.archived && named(t) && inSubject(t, facts.subjectFilter) && (id === undefined || t.id === id);
     const colorOf = colorFinder(this.workspace.all);
     for (const topic of this.workspace.all.filter(matches)) {
       if (canLogReview(topic, day)) available.push(toTopicDto(topic, today, colorOf(topic), day));
       else unavailable.push({ topicId: topic.id, name: topic.name, lastReviewed: topic.last });
     }
     return {
-      list: { today, total: this.workspace.all.length, ...inLists(available), canUndo: this.workspace.canUndo, ...facts },
+      list: { today, total: this.workspace.all.length, ...inLists(available), canUndo: this.workspace.canUndo, ...facts, archivedSubjects: [] },
       unavailable: unavailable.sort((a, b) => a.name.localeCompare(b.name)),
     };
   }

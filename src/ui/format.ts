@@ -94,6 +94,10 @@ export function describeChange(change: ChangeDto, today: string): string {
     case 'recall-deleted': return `Deleted what you wrote about “${change.name}”.`;
     case 'review-note-saved': return `Note saved for “${change.name}”.`;
     case 'review-note-removed': return `Note removed from “${change.name}”.`;
+    case 'archived':
+      return change.archived ? `Archived “${change.name}”.` : `“${change.name}” is back. Due ${change.due <= today ? 'now' : when(change.due)}.`;
+    case 'subject-archived':
+      return `${change.archived ? 'Archived' : 'Restored'} ${countTopics(change.count)} in ${change.subject}.`;
     case 'deleted': return `Deleted “${change.name}”.`;
     case 'imported':
       return change.mode === 'replace'

@@ -7,6 +7,7 @@ import type {
 } from '../application/ports';
 import { TopicWorkspace } from '../application/topicWorkspace';
 import { AddTopic } from '../application/usecases/addTopic';
+import { ArchiveSubject, ArchiveTopic } from '../application/usecases/archiveTopics';
 import { CheckDailyReminder } from '../application/usecases/checkDailyReminder';
 import { DeleteRecall } from '../application/usecases/deleteRecall';
 import { DeleteTopic } from '../application/usecases/deleteTopic';
@@ -112,6 +113,8 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       setNotes: new SetTopicNotes(workspace),
       setSubject: new SetTopicSubject(workspace),
       subjectColor: new GetSubjectColor(workspace),
+      archive: new ArchiveTopic(workspace),
+      archiveSubject: new ArchiveSubject(workspace),
       remove: new DeleteTopic(workspace),
       undo: new UndoLastChange(workspace),
     },
