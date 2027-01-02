@@ -15,6 +15,10 @@ export interface Topic {
   /** Next review date. */
   readonly due: LocalDate;
   readonly notes?: string;
+  /** What the topic belongs to, such as a course. Left out when empty; see subject.ts. */
+  readonly subject?: string;
+  /** The color of that subject, the same on all its topics. */
+  readonly subjectColor?: string;
   /** What was done on which day, oldest first. Left out when empty (data from before it was kept). */
   readonly history?: readonly HistoryEntry[];
 }
@@ -263,6 +267,8 @@ export function validateTopics(data: unknown): Topic[] {
     if (!isStage(r.stage)) throw new DomainError(`${where} has an invalid stage.`);
     if (r.due !== null && !isLocalDate(r.due)) throw new DomainError(`${where} has an invalid "due" date.`);
     if (r.notes !== undefined && typeof r.notes !== 'string') throw new DomainError(`${where} has invalid notes.`);
+    if (r.subject !== undefined && typeof r.subject !== 'string') throw new DomainError(`${where} has an invalid subject.`);
+    if (r.subjectColor !== undefined && typeof r.subjectColor !== 'string') throw new DomainError(`${where} has an invalid subject color.`);
     if (r.history !== undefined && !(Array.isArray(r.history) && r.history.every(isHistoryEntry))) {
       throw new DomainError(`${where} has an invalid history.`);
     }

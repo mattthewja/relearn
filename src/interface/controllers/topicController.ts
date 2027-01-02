@@ -1,7 +1,7 @@
 // The entry point the UI uses for topics. Turns raw input from the screen
 // into use case input, and returns plain DTOs.
 import type {
-  CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, TopicDto, TopicListDto,
+  CalendarMonthDto, ChangeDto, LoadResultDto, LoggableTopicsDto, PastReviewsDto, SubjectColor, SubjectFilter, TopicDto, TopicListDto,
 } from '../../application/dto';
 import type { DataLocation } from '../../application/ports';
 import type { AddTopic } from '../../application/usecases/addTopic';
@@ -19,10 +19,12 @@ import type { ReviewTopic } from '../../application/usecases/reviewTopic';
 import type { SetNextDate } from '../../application/usecases/setNextDate';
 import type { SetReviewNote } from '../../application/usecases/setReviewNote';
 import type { SetTopicNotes } from '../../application/usecases/setTopicNotes';
+import type { GetSubjectColor, SetTopicSubject } from '../../application/usecases/setTopicSubject';
 import type { UndoLastChange } from '../../application/usecases/undoLastChange';
 import { DomainError } from '../../domain/errors';
 import { isLocalDate } from '../../domain/localDate';
 import { dateAfter, WAIT_UNITS, type Wait, type WaitUnit } from '../../domain/schedule';
+import { SUBJECT_COLORS } from '../../domain/subject';
 import { RATINGS, type Rating } from '../../domain/topic';
 import { UserFacingError } from './userFacingError';
 
@@ -47,6 +49,8 @@ export interface TopicUseCases {
   readonly restart: RestartTopic;
   readonly rename: RenameTopic;
   readonly setNotes: SetTopicNotes;
+  readonly setSubject: SetTopicSubject;
+  readonly subjectColor: GetSubjectColor;
   readonly remove: DeleteTopic;
   readonly undo: UndoLastChange;
 }
@@ -68,6 +72,11 @@ function waitFrom({ count, unit }: RawWait): Wait {
   return { count: Number(count), unit: unit as WaitUnit };
 }
 
+function colorFrom(text: string) {
+  if (!SUBJECT_COLORS.includes(text as SubjectColor)) throw new UserFacingError(`Unknown color: ${text}`);
+  return text as SubjectColor;
+}
+
 /** Domain messages are written for people; anything else is wrapped. */
 async function run<T>(action: () => Promise<T>): Promise<T> {
   try {
@@ -86,26 +95,27 @@ export class TopicController {
     return this.useCases.load.execute();
   }
 
-  list(query = ''): TopicListDto {
-    return this.useCases.list.execute({ query });
+  /** `subject` null: everything. The result's `subjectFilter` says which one was really used. */
+  list(query = '', subject: SubjectFilter = null): TopicListDto {
+    return this.useCases.list.execute({ query, subject });
   }
 
   /** The same lists, with only the topics on one day of the calendar. */
-  onDay(date: string): TopicListDto {
-    return this.useCases.list.execute({ on: dateFrom(date, 'day') });
+  onDay(date: string, subject: SubjectFilter = null): TopicListDto {
+    return this.useCases.list.execute({ on: dateFrom(date, 'day'), subject });
   }
 
   /** A month of the calendar; today's month when none is given. Month 1 is January. */
-  calendar(year?: number, month?: number): CalendarMonthDto {
-    if (year === undefined || month === undefined) return this.useCases.calendar.execute();
+  calendar(year?: number, month?: number, subject: SubjectFilter = null): CalendarMonthDto {
+    if (year === undefined || month === undefined) return this.useCases.calendar.execute({ subject });
     if (!Number.isInteger(year) || year < 1 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) {
       throw new UserFacingError('Choose a valid month.');
     }
-    return this.useCases.calendar.execute({ year, month });
+    return this.useCases.calendar.execute({ year, month, subject });
   }
 
-  add(name: string, studied: string): Promise<ChangeDto> {
-    return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date') }));
+  add(name: string, studied: string, subject = ''): Promise<ChangeDto> {
+    return run(() => this.useCases.add.execute({ name, studied: dateFrom(studied, 'study date'), subject }));
   }
 
   /**
@@ -127,8 +137,8 @@ export class TopicController {
   }
 
   /** The topics a review done on `day` can be logged for, and why the others can't be chosen. */
-  loggable(day: string, query = ''): LoggableTopicsDto {
-    return this.useCases.loggable.execute({ day: dateFrom(day, 'day'), query });
+  loggable(day: string, query = '', subject: SubjectFilter = null): LoggableTopicsDto {
+    return this.useCases.loggable.execute({ day: dateFrom(day, 'day'), query, subject });
   }
 
   /** One topic, with what each rating would give from a review done on `day`. Null if none can be logged then. */
@@ -173,6 +183,19 @@ export class TopicController {
   setNotes(id: string, notes: string): Promise<ChangeDto> {
     return run(() => this.useCases.setNotes.execute({ id, notes }));
   }
+
+  /** Empty removes it. `color` changes the color of the whole subject; null leaves it. */
+  setSubject(id: string, subject: string, color: string | null = null): Promise<ChangeDto> {
+    return run(() => this.useCases.setSubject.execute({ id, subject, ...(color === null ? {} : { color: colorFrom(color) }) }));
+  }
+
+  /** The color the topic's subject would have if it were `subject`. */
+  subjectColor(id: string, subject: string): SubjectColor | null {
+    return this.useCases.subjectColor.execute({ id, subject });
+  }
+
+  /** Every color a subject can have. */
+  readonly subjectColors: readonly SubjectColor[] = SUBJECT_COLORS;
 
   remove(id: string): Promise<ChangeDto> {
     return run(() => this.useCases.remove.execute({ id }));

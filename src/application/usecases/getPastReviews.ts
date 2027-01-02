@@ -1,3 +1,4 @@
+import { colorFinder } from '../../domain/subject';
 import type { TopicId } from '../../domain/topic';
 import type { PastReviewsDto } from '../dto';
 import type { Clock } from '../ports';
@@ -12,6 +13,6 @@ export class GetPastReviews {
     const entries = (topic.history ?? [])
       .map(({ date, result, recall, note }, index) => ({ index, date, result, recall: recall ?? null, note: note ?? null }))
       .reverse();
-    return { topicId: topic.id, name: topic.name, today: this.clock.today(), entries };
+    return { topicId: topic.id, name: topic.name, subjectColor: colorFinder(this.workspace.all)(topic), today: this.clock.today(), entries };
   }
 }

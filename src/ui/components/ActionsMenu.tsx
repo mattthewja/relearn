@@ -10,6 +10,7 @@ interface Actions {
   /** False when the topic was studied or reviewed today: nothing earlier can be added. */
   canLog: boolean;
   onRename: () => void;
+  onSubject: () => void;
   onNotes: () => void;
   onPastReviews: () => void;
   onLog: () => void;
@@ -133,6 +134,7 @@ function Menu({ topic, canLog, buttonRef, onClose, ...on }: Actions & { buttonRe
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.1 } }}
       transition={{ type: 'spring', stiffness: 600, damping: 38 }}>
       <button {...item} onClick={choose(on.onRename)}>Rename</button>
+      <button {...item} onClick={choose(on.onSubject)}>{topic.subject ? 'Change subject' : 'Set subject'}</button>
       <button {...item} onClick={choose(on.onNotes)}>{topic.notes ? 'Edit notes' : 'Add notes'}</button>
       <hr />
       <button {...item} aria-haspopup="dialog" onClick={choose(on.onPastReviews)}>Past reviews</button>

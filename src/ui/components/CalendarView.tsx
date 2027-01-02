@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { CalendarEntryDto, CalendarMonthDto, TopicListDto } from '../../application/dto';
-import { clockTime, KIND_LABELS, longDate } from '../format';
+import { clockTime, KIND_LABELS, longDate, withinSubject } from '../format';
 import type { Relearn } from '../hooks/useRelearn';
 import { monthAt, monthIndexOf, type MonthIndex } from '../months';
 import { CalendarMonths } from './CalendarMonths';
 import { Collapse } from './Collapse';
+import { Intro } from './Intro';
 import { LogReview } from './LogReview';
+import { Mark } from './Mark';
+import { SubjectInput } from './SubjectInput';
 import { TopicLists } from './TopicLists';
 
 interface Props {
   app: Relearn;
-  /** Replaced on every change, so the months are worked out again only then. */
+  /** Its subject filter applies to the whole calendar. Replaced on every change, so the months are worked out again only then. */
   list: TopicListDto;
   /** False when the topics could not be loaded: nothing can be added. */
   canAdd: boolean;
@@ -18,11 +21,22 @@ interface Props {
 
 /** Months to pick a day from. The day filters the topic lists, which are the same as in Lists. */
 export function CalendarView({ app, list, canAdd }: Props) {
-  const { today } = list;
+  const { today, subjectFilter } = list;
+  const bySubject = list.subjects.length > 0;
   const { topics, settings, panel, setPanel, change } = app;
   const [selected, setSelected] = useState(today);
+  // The window can stay open for days: today stays picked when it becomes another day.
+  const lastToday = useRef(today);
+  useEffect(() => {
+    const before = lastToday.current;
+    lastToday.current = today;
+    if (before !== today) setSelected((day) => (day === before ? today : day));
+  }, [today]);
   // Kept here so a typed name survives picking another day.
   const [newName, setNewName] = useState('');
+  /** null until the user changes it, so it follows the subject being shown. */
+  const [typedSubject, setTypedSubject] = useState<string | null>(null);
+  const newSubject = typedSubject ?? subjectFilter?.name ?? '';
   const [earlyOpen, setEarlyOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -33,23 +47,23 @@ export function CalendarView({ app, list, canAdd }: Props) {
     const known = new Map<MonthIndex, CalendarMonthDto>();
     return (index: MonthIndex) => {
       const { year, month: number } = monthAt(index);
-      const found = known.get(index) ?? topics.calendar(year, number);
+      const found = known.get(index) ?? topics.calendar(year, number, list.subjectFilter);
       known.set(index, found);
       return found;
     };
-    // `list` is not read here: a new one means the topics or the day have changed.
+    // A new `list` also means the topics or the day have changed.
   }, [topics, list]);
   const selectedDay = month(monthIndexOf(selected)).days.find((d) => d.date === selected)!;
 
-  const dayList = topics.onDay(selectedDay.date);
+  const dayList = topics.onDay(selectedDay.date, subjectFilter);
   const onThisDay = new Set([...dayList.due, ...dayList.later].map((topic) => topic.id));
   const doneThatDay = new Map<string, CalendarEntryDto['kind'][]>();
   for (const { topicId, kind } of selectedDay.entries) {
     if (kind !== 'due') doneThatDay.set(topicId, [...(doneThatDay.get(topicId) ?? []), kind]);
   }
   // On today, any other coming topic can be reviewed early, whatever day it is due.
-  // The unfiltered list: a search typed in Lists doesn't apply here.
-  const everything = topics.list();
+  // A search typed in Lists doesn't apply here.
+  const everything = topics.list('', subjectFilter);
   const coming = selectedDay.isToday ? everything.later.filter((topic) => !onThisDay.has(topic.id)) : [];
 
   // When part of a card closes, keep the keyboard where the user was: on the
@@ -85,8 +99,9 @@ export function CalendarView({ app, list, canAdd }: Props) {
 
   async function addTopic(e: FormEvent) {
     e.preventDefault();
-    if (await change(() => topics.add(newName, selectedDay.date))) {
+    if (await change(() => topics.add(newName, selectedDay.date, newSubject))) {
       setNewName('');
+      setTypedSubject(null);
       nameRef.current?.focus();
     }
   }
@@ -96,11 +111,11 @@ export function CalendarView({ app, list, canAdd }: Props) {
   return (
     <section className="calendar" aria-label="Calendar">
       <CalendarMonths month={month} today={today} selected={selected} onSelect={selectDay}
-        weekStartsOn={settings?.weekStartsOn ?? 1} daysRef={gridRef} />
+        weekStartsOn={settings?.weekStartsOn ?? 1} bySubject={bySubject} daysRef={gridRef} />
 
-      <ul className="legend" aria-label="Color key">
+      <ul className="legend" aria-label="Key">
         {(['good', 'hard', 'forgot', 'studied', 'due'] as const).map((kind) => (
-          <li key={kind}><span className={`dot ${kind}`} aria-hidden="true" />{KIND_LABELS[kind]}</li>
+          <li key={kind}><Mark kind={kind} color={bySubject ? null : undefined} />{KIND_LABELS[kind]}</li>
         ))}
       </ul>
 
@@ -113,11 +128,13 @@ export function CalendarView({ app, list, canAdd }: Props) {
               aria-label={`Add a topic studied on ${longDate(selectedDay.date, today)}`}
               placeholder={selectedDay.isToday ? 'Add a topic you studied today' : 'Add a topic you studied this day'}
               value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <SubjectInput subjects={list.subjects} aria-label="Subject (Optional)" placeholder="Subject"
+              value={newSubject} onChange={(e) => setTypedSubject(e.target.value)} />
             <button type="submit" className="primary">Add</button>
           </form>
         )}
-        {onThisDay.size === 0 && (
-          <p className="empty">{selectedDay.date < today ? 'Nothing studied on this day.' : 'Nothing due on this day.'}</p>
+        {canAdd && list.total === 0 ? <Intro /> : onThisDay.size === 0 && (
+          <p className="empty">{selectedDay.date < today ? 'Nothing studied' : 'Nothing due'} on this day{withinSubject(subjectFilter)}.</p>
         )}
         <TopicLists key={selectedDay.date} id={`day-${selectedDay.date}`} list={dayList} app={app} doneThatDay={doneThatDay} />
         {dueAhead && settings?.remindersOn && (
@@ -130,7 +147,7 @@ export function CalendarView({ app, list, canAdd }: Props) {
               if (panel?.logDay) setPanel(null);
               setLogOpen(!logOpen);
             }}>Log a review</button>
-            <Collapse open={logOpen}><LogReview key={selectedDay.date} day={selectedDay.date} app={app} /></Collapse>
+            <Collapse open={logOpen}><LogReview key={selectedDay.date} day={selectedDay.date} subject={subjectFilter} app={app} /></Collapse>
           </div>
         )}
         {coming.length > 0 && (

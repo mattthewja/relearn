@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import type { Container } from '../composition/container';
 import { AddTopicForm } from './components/AddTopicForm';
 import { CalendarView } from './components/CalendarView';
+import { Intro } from './components/Intro';
 import { LoadErrorBanner } from './components/LoadErrorBanner';
 import { PastReviewsDialog } from './components/PastReviewsDialog';
 import { PreferencesDialog } from './components/PreferencesDialog';
+import { SubjectFilterBar } from './components/SubjectFilterBar';
 import { ToastBar } from './components/ToastBar';
 import { TopicLists } from './components/TopicLists';
-import { clockTime, longDate } from './format';
+import { clockTime, longDate, withinSubject } from './format';
 import { useRelearn } from './hooks/useRelearn';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -20,7 +22,7 @@ export function App({ container }: { container: Container }) {
   const { status, list, settings, toast, query, setQuery, panel, setPanel, undo, change, topics } = app;
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const dialogOpen = preferencesOpen || app.pastReviewsOf !== null;
-  const [view, setView] = useState<'lists' | 'calendar'>('lists');
+  const [view, setView] = useState<'calendar' | 'lists'>('calendar');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -58,10 +60,10 @@ export function App({ container }: { container: Container }) {
           </div>
           <div className="header-actions">
             <div className="view-switch" role="group" aria-label="View">
-              <button type="button" aria-pressed={view === 'lists'} onClick={() => showView('lists')}>Lists</button>
               <button type="button" aria-pressed={view === 'calendar'} onClick={() => showView('calendar')}>
                 Calendar
               </button>
+              <button type="button" aria-pressed={view === 'lists'} onClick={() => showView('lists')}>Lists</button>
             </div>
             <button type="button" className="link" aria-haspopup="dialog"
               onClick={() => { app.refreshSettings(); setPreferencesOpen(true); }}>Preferences</button>
@@ -72,27 +74,25 @@ export function App({ container }: { container: Container }) {
           <LoadErrorBanner location={status.location} reason={status.reason} onShowFile={() => void app.revealDataFile()} />
         )}
 
+        <SubjectFilterBar list={list} onChange={app.showSubject} />
+
         {view === 'calendar' ? (
           <CalendarView app={app} list={list} canAdd={ready} />
         ) : (
           <>
-            {ready && <AddTopicForm today={list.today} onAdd={(name, studied) => change(() => topics.add(name, studied))} />}
+            {ready && <AddTopicForm today={list.today} subjects={list.subjects} defaultSubject={list.subjectFilter?.name ?? ''}
+              onAdd={(name, studied, subject) => change(() => topics.add(name, studied, subject))} />}
 
             {list.total > 0 && (
               <input className="search" type="search" placeholder="Search topics" aria-label="Search topics"
                 value={query} onChange={(e) => setQuery(e.target.value)} />
             )}
 
-            {ready && list.total === 0 && (
-              <p className="empty intro">
-                Add something you studied. Relearn tells you when to come back to it: after 1 day, 3 days, 1 week
-                and 1 month, then after as long as you choose.
-              </p>
-            )}
-            {searching && shown === 0 && <p className="empty">No topics match your search.</p>}
+            {ready && list.total === 0 && <Intro />}
+            {searching && shown === 0 && <p className="empty">No topics match your search{withinSubject(list.subjectFilter)}.</p>}
 
             <TopicLists id="lists" list={list} app={app}
-              {...(list.total > 0 && !searching ? { nothingDueText: 'Nothing due. Nice work.' } : {})} />
+              {...(list.total > 0 && !searching ? { nothingDueText: list.subjectFilter ? `Nothing due${withinSubject(list.subjectFilter)}.` : 'Nothing due. Nice work.' } : {})} />
           </>
         )}
 
@@ -109,7 +109,7 @@ export function App({ container }: { container: Container }) {
         )}
       </main>
       <PastReviewsDialog past={app.pastReviewsOf === null ? null : topics.pastReviews(app.pastReviewsOf)}
-        noteEdits={app.noteEdits} onNoteEdit={app.setNoteEdit}
+        bySubject={list.subjects.length > 0} noteEdits={app.noteEdits} onNoteEdit={app.setNoteEdit}
         onSaveNote={(id, index, note) => change(() => topics.setReviewNote(id, index, note), { inPlace: true })}
         onDeleteText={(id, index) => change(() => topics.deleteRecall(id, index), { inPlace: true })}
         onUndo={() => undo({ inPlace: true })}

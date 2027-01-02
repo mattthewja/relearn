@@ -1,5 +1,5 @@
 // Turning DTO data into words for the screen.
-import type { ChangeDto, TopicDto } from '../application/dto';
+import type { ChangeDto, SubjectFilter, TopicDto } from '../application/dto';
 
 /** What was done on a topic, or that a review is due, in words. */
 export const KIND_LABELS = { studied: 'Studied', good: 'Good', hard: 'Hard', forgot: 'Forgot', due: 'Due' } as const;
@@ -66,6 +66,12 @@ export function countTopics(count: number): string {
   return count === 1 ? '1 topic' : `${count} topics`;
 }
 
+/** To end a sentence with what the lists are limited to: " in Biology", or nothing. */
+export function withinSubject(filter: SubjectFilter): string {
+  if (filter === null) return '';
+  return filter.name === null ? ' without a subject' : ` in ${filter.name}`;
+}
+
 /** The toast message for a change. */
 export function describeChange(change: ChangeDto, today: string): string {
   // Days are hard to picture for the long waits, so those show the date.
@@ -80,6 +86,9 @@ export function describeChange(change: ChangeDto, today: string): string {
     case 'date-set': return `“${change.name}” is next due ${shortDate(change.due, today)}.`;
     case 'restarted': return `“${change.name}” restarted. Due ${when(change.due)}.`;
     case 'renamed': return `Renamed to “${change.name}”.`;
+    case 'subject-set':
+      return change.subject ? `“${change.name}” is now in ${change.subject}.` : `“${change.name}” has no subject now.`;
+    case 'subject-recolored': return `Changed the color of ${change.subject}.`;
     case 'notes-saved': return `Notes saved for “${change.name}”.`;
     case 'notes-removed': return `Notes removed from “${change.name}”.`;
     case 'recall-deleted': return `Deleted what you wrote about “${change.name}”.`;

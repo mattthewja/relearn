@@ -9,9 +9,11 @@ import { ActionsMenu } from './ActionsMenu';
 import { Collapse } from './Collapse';
 import { DateEditor } from './DateEditor';
 import { LogPanel } from './LogPanel';
+import { Mark, SubjectDot } from './Mark';
 import { NameEditor } from './NameEditor';
 import { NotesEditor } from './NotesEditor';
 import { ReviewPanel } from './ReviewPanel';
+import { SubjectEditor } from './SubjectEditor';
 
 interface Props {
   topic: TopicDto;
@@ -68,10 +70,10 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
             : <div className="topic-name">{topic.name}</div>}
           {done.length > 0 && (
             <div className="topic-done">
-              {done.map((kind, i) => <span key={i}><span className={`dot ${kind}`} aria-hidden="true" />{KIND_LABELS[kind]}</span>)}
+              {done.map((kind, i) => <span key={i}><Mark kind={kind} color={app.list?.subjects.length ? topic.subjectColor : undefined} />{KIND_LABELS[kind]}</span>)}
             </div>
           )}
-          <div className="topic-meta"><Meta topic={topic} today={today} /></div>
+          <div className="topic-meta">{topic.subject && <><span className="topic-subject"><SubjectDot color={topic.subjectColor} />{topic.subject}</span> · </>}<Meta topic={topic} today={today} /></div>
           {topic.workOn && !open('review') && <div className="topic-notes work-on">Work on: {topic.workOn}</div>}
           {topic.notes && !open('notes') && !open('review') && <div className="topic-notes">{topic.notes}</div>}
         </div>
@@ -83,6 +85,7 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
         )}
         <ActionsMenu topic={topic} canLog={topic.lastReviewed <= yesterday}
           onRename={() => show('rename')}
+          onSubject={() => show('subject')}
           onNotes={() => show('notes')}
           onPastReviews={() => app.setPastReviewsOf(topic.id)}
           onLog={() => show(logDay ? 'review' : 'log')}
@@ -93,6 +96,11 @@ export function TopicCard({ topic, today, app, done = [], logDay }: Props) {
 
       <Collapse open={open('log')}>
         <LogPanel topic={topic} today={today} app={app} day={pastDay ?? yesterday} onDay={setPastDay} onCancel={close} />
+      </Collapse>
+      <Collapse open={open('subject')}>
+        <SubjectEditor initial={topic.subject ?? ''} subjects={app.list?.subjects ?? []} onCancel={close}
+          colors={topics.subjectColors} colorOf={(subject) => topics.subjectColor(topic.id, subject)}
+          onSave={(subject, color) => change(() => topics.setSubject(topic.id, subject, color))} />
       </Collapse>
       <Collapse open={open('date')}>
         <DateEditor min={today} initial={topic.due} onCancel={close}

@@ -2,15 +2,21 @@
 // objects or functions cross this boundary.
 import { daysBetween, type LocalDate } from '../domain/localDate';
 import { LAST_STAGE, type WaitUnit } from '../domain/schedule';
+import { subjectOf, type Subject, type SubjectColor, type SubjectFilter } from '../domain/subject';
 import {
   currentNote, dueAfter, isEarlyReview, lastRecall, RATINGS, sectionOf, suggestedWait, type HistoryResult, type Rating, type Section, type Topic,
 } from '../domain/topic';
 import type { Theme } from './settings';
 
+export type { SubjectColor, SubjectFilter };
+export type SubjectDto = Subject;
+
 export interface TopicDto {
   readonly id: string;
   readonly name: string;
   readonly notes: string | null;
+  readonly subject: string | null;
+  readonly subjectColor: SubjectColor | null;
   /** Fixed steps finished, 0 to 4. */
   readonly stage: number;
   /** True while the topic is on the fixed 1 day / 3 days / 1 week / 1 month steps. */
@@ -42,6 +48,7 @@ export interface WaitDto {
 export interface PastReviewsDto {
   readonly topicId: string;
   readonly name: string;
+  readonly subjectColor: SubjectColor | null;
   readonly today: string;
   readonly entries: readonly PastReviewDto[];
 }
@@ -63,6 +70,12 @@ export interface TopicListDto {
   readonly due: readonly TopicDto[];
   readonly later: readonly TopicDto[];
   readonly canUndo: boolean;
+  /** Every subject in use, by name, whatever is shown. */
+  readonly subjects: readonly SubjectDto[];
+  /** True if some topic has no subject. */
+  readonly someWithoutSubject: boolean;
+  /** The filter these lists really follow: null, everything, if the one asked for has no topics any more. */
+  readonly subjectFilter: SubjectFilter;
 }
 
 /** The topics a review on an earlier day can be logged for, and the others with the reason. */
@@ -84,6 +97,8 @@ export interface CalendarEntryDto {
   readonly name: string;
   /** studied / good / hard / forgot: done that day. due: a review waiting. */
   readonly kind: HistoryResult | 'due';
+  readonly subject: string | null;
+  readonly subjectColor: SubjectColor | null;
 }
 
 export interface CalendarDayDto {
@@ -117,6 +132,10 @@ export type ChangeDto =
   | { readonly kind: 'date-set'; readonly name: string; readonly due: string }
   | { readonly kind: 'restarted'; readonly name: string; readonly due: string }
   | { readonly kind: 'renamed'; readonly name: string }
+  /** subject: null when it was removed. */
+  | { readonly kind: 'subject-set'; readonly name: string; readonly subject: string | null }
+  /** The color of every topic in it changed. */
+  | { readonly kind: 'subject-recolored'; readonly subject: string }
   | { readonly kind: 'notes-saved' | 'notes-removed'; readonly name: string }
   | { readonly kind: 'recall-deleted' | 'review-note-saved' | 'review-note-removed'; readonly name: string }
   | { readonly kind: 'deleted'; readonly name: string }
@@ -172,12 +191,16 @@ export interface AboutDto {
 }
 
 /** `reviewDay`: the day a review would be recorded on, if not today. */
-export function toTopicDto(topic: Topic, today: LocalDate, reviewDay = today): TopicDto {
+export function toTopicDto(
+  topic: Topic, today: LocalDate, subjectColor: SubjectColor | null, reviewDay = today,
+): TopicDto {
   const byRating = <T>(of: (rating: Rating) => T) => Object.fromEntries(RATINGS.map((r) => [r, of(r)])) as Record<Rating, T>;
   return {
     id: topic.id,
     name: topic.name,
     notes: topic.notes ?? null,
+    subject: subjectOf(topic),
+    subjectColor,
     stage: topic.stage,
     onFixedSteps: topic.stage < LAST_STAGE,
     lastReviewed: topic.last,
