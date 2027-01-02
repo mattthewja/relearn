@@ -1,6 +1,7 @@
 // Files saved by released versions must keep loading. Don't edit the fixtures
 // to make this pass: change the loading code instead.
 import { beforeEach, expect, test, vi } from 'vitest';
+import { studyInReview } from '../../src/domain/questions';
 import { TauriSettingsRepository } from '../../src/infrastructure/tauri/tauriSettingsRepository';
 import { TauriTopicRepository } from '../../src/infrastructure/tauri/tauriTopicRepository';
 import settings020 from '../fixtures/0.2.0/settings.json?raw';
@@ -8,6 +9,7 @@ import settings040 from '../fixtures/0.4.0/settings.json?raw';
 import topics020 from '../fixtures/0.2.0/topics.json?raw';
 import topics040 from '../fixtures/0.4.0/topics.json?raw';
 import topics060 from '../fixtures/0.6.0/topics.json?raw';
+import topics070 from '../fixtures/0.7.0/topics.json?raw';
 
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('../../src/infrastructure/tauri/dataFiles', () => ({
@@ -49,6 +51,16 @@ test('topics saved by 0.6.0, with subjects and archived topics, load and save un
   ]);
   await repository.save(topics);
   expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics060));
+});
+
+test('topics saved by 0.7.0, with questions and how they went, load and save unchanged', async () => {
+  disk.set('topics.json', topics070);
+  const repository = new TauriTopicRepository();
+  const topics = await repository.load();
+  expect(topics.map((t) => [t.questions?.length, t.studies?.length])).toEqual([[2, 2], [1, undefined], [undefined, undefined]]);
+  expect(studyInReview(topics[0]!, 2)).toBe(topics[0]!.studies![1]);
+  await repository.save(topics);
+  expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics070));
 });
 
 test('settings saved by 0.2.0 load with every choice kept', async () => {

@@ -1,0 +1,49 @@
+[
+  {
+    "id": "t1",
+    "name": "Cell respiration",
+    "last": "2027-01-20",
+    "stage": 1,
+    "due": "2027-01-23",
+    "notes": "Ch. 9",
+    "subject": "Biology",
+    "subjectColor": "blue",
+    "history": [
+      { "date": "2027-01-16", "result": "studied" },
+      { "date": "2027-01-17", "result": "good", "recall": "Glycolysis: glucose → 2 pyruvate" },
+      { "date": "2027-01-20", "result": "hard", "note": "Where the 2 ATP come from" }
+    ],
+    "questions": [
+      { "id": "q1", "question": "Where does the Krebs cycle happen?", "answer": "In the matrix of the mitochondria." },
+      { "id": "q3", "question": "Why is oxygen needed?", "answer": "It accepts the electrons\nat the end of the chain." }
+    ],
+    "studies": [
+      {
+        "date": "2027-01-18",
+        "answers": [{ "id": "q2", "question": "A question deleted later", "result": "missed" }],
+        "unanswered": 2,
+        "after": 2
+      },
+      {
+        "date": "2027-01-20",
+        "answers": [
+          { "id": "q3", "question": "Why is oxygen needed?", "result": "partly", "text": "For the transport chain" },
+          { "id": "q1", "question": "Where does the Krebs cycle happen?", "result": "got" }
+        ],
+        "after": 2,
+        "review": true
+      }
+    ]
+  },
+  {
+    "id": "t2",
+    "name": "Mitosis",
+    "last": "2027-01-10",
+    "stage": 2,
+    "due": "2027-01-17",
+    "history": [{ "date": "2027-01-10", "result": "good" }],
+    "archived": true,
+    "questions": [{ "id": "q1", "question": "What happens in anaphase?", "answer": "The sister chromatids separate." }]
+  },
+  { "id": "t3", "name": "Added in 0.1.0", "last": "2027-01-10", "stage": 2, "due": "2027-01-17" }
+]
