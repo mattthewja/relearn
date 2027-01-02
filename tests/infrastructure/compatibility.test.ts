@@ -7,6 +7,7 @@ import settings020 from '../fixtures/0.2.0/settings.json?raw';
 import settings040 from '../fixtures/0.4.0/settings.json?raw';
 import topics020 from '../fixtures/0.2.0/topics.json?raw';
 import topics040 from '../fixtures/0.4.0/topics.json?raw';
+import topics060 from '../fixtures/0.6.0/topics.json?raw';
 
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('../../src/infrastructure/tauri/dataFiles', () => ({
@@ -37,6 +38,17 @@ test('topics saved by 0.4.0, with text and notes on reviews, load and save uncha
   expect(topics[0]?.history?.at(-1)?.note).toBe('Where the 2 ATP come from');
   await repository.save(topics);
   expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics040));
+});
+
+test('topics saved by 0.6.0, with subjects and archived topics, load and save unchanged', async () => {
+  disk.set('topics.json', topics060);
+  const repository = new TauriTopicRepository();
+  const topics = await repository.load();
+  expect(topics.map((t) => [t.subject, t.subjectColor, t.archived])).toEqual([
+    ['Biology', 'blue', undefined], ['Biology', 'blue', true], ['History', 'orange', true], [undefined, undefined, undefined],
+  ]);
+  await repository.save(topics);
+  expect(JSON.parse(disk.get('topics.json')!)).toEqual(JSON.parse(topics060));
 });
 
 test('settings saved by 0.2.0 load with every choice kept', async () => {

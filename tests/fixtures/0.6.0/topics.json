@@ -1,0 +1,40 @@
+[
+  {
+    "id": "t1",
+    "name": "Cell respiration",
+    "last": "2027-01-20",
+    "stage": 1,
+    "due": "2027-01-23",
+    "notes": "Ch. 9",
+    "subject": "Biology",
+    "subjectColor": "blue",
+    "history": [
+      { "date": "2027-01-16", "result": "studied" },
+      { "date": "2027-01-17", "result": "good", "recall": "Glycolysis: glucose → 2 pyruvate" },
+      { "date": "2027-01-20", "result": "hard", "note": "Where the 2 ATP come from" }
+    ]
+  },
+  {
+    "id": "t2",
+    "name": "Mitosis",
+    "last": "2027-01-10",
+    "stage": 2,
+    "due": "2027-01-17",
+    "subject": "Biology",
+    "subjectColor": "blue",
+    "history": [{ "date": "2027-01-10", "result": "good" }],
+    "archived": true
+  },
+  {
+    "id": "t3",
+    "name": "French Revolution",
+    "last": "2027-01-19",
+    "stage": 0,
+    "due": "2027-01-20",
+    "subject": "History",
+    "subjectColor": "orange",
+    "history": [{ "date": "2027-01-19", "result": "studied" }],
+    "archived": true
+  },
+  { "id": "t4", "name": "Added in 0.1.0", "last": "2027-01-10", "stage": 2, "due": "2027-01-17" }
+]
