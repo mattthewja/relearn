@@ -89,7 +89,12 @@ round ends in a short summary and is saved. Keep studying then asks another
 round, which isn't saved or scored: all those not known yet, mixed with about as
 many that were (`keepStudying`). The user can stop between questions; those left
 don't count. The review panel also has a button that starts them, and the summary
-returns to the review. An unfinished
+returns to the review. The score then suggests a rating (`suggestRating`: 80% Good,
+50% Hard, less Forgot), which the user is free to ignore; stopping early suggests
+none. The session is marked `review` and shown with the next review saved that day
+(`studyInReview`), so undoing the review brings the suggestion back. Studying from
+the ⋯ menu doesn't count for a review. Add a question in the review panel opens
+only the form, as the other questions could give away what to write. An unfinished
 session, and a question being typed, stay in memory when the dialog closes.
 Past reviews also lists these sessions, with the questions as they were asked.
 The dialog lists questions newest first, without their answers so that studying
@@ -228,9 +233,10 @@ Rules:
 `stage` is the number of fixed steps finished (0–4). `due` can be `null` in files
 from 0.4.0 and earlier; it is filled in when loading. `notes`, and `subject` with `subjectColor` (from 0.6.0), are optional and left out when empty.
 `questions` (from 0.7.0) lists `{ id, question, answer }`, and `studies` each time
-they were studied: `{ date, answers, unanswered, after }`, where an answer is
+they were studied: `{ date, answers, unanswered, after, review }`, where an answer is
 `{ id, question, result, text }` with the result `missed`, `partly` or `got`, and
-`after` is how many `history` entries there were. They are kept apart from
+`after` is how many `history` entries there were. `review` is `true` when they were
+answered as part of a review, or left out. They are kept apart from
 `history` so that 0.6.0 can still open the file. Empty ones are left out.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it

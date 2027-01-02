@@ -277,8 +277,8 @@ describe('what was written in reviews', () => {
     expect(past()).toEqual({
       topicId: 'a', name: 'Photosynthesis', subjectColor: null, today: '2027-01-23',
       entries: [
-        { index: 1, date: '2027-01-23', result: 'hard', recall: null, note: null },
-        { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions', note: null },
+        { index: 1, date: '2027-01-23', result: 'hard', recall: null, note: null, questions: null },
+        { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions', note: null, questions: null },
       ],
     });
     const listed = new ListTopics(workspace, clock).execute().later.find((t) => t.id === 'a');

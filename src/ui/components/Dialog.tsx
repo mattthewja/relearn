@@ -1,5 +1,6 @@
 // A modal overlay: dims the app, keeps keyboard focus inside, closes with
-// Escape or a click outside, and gives focus back to whatever opened it.
+// Escape or a click outside, and gives focus back to whatever opened it,
+// or to [data-return-focus] if that is gone.
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
@@ -36,7 +37,7 @@ function DialogContent({ title, onClose, children }: Omit<Props, 'open'>) {
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = overflow;
-      opener?.focus();
+      (opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-return-focus]'))?.focus();
     };
   }, [opener]);
 

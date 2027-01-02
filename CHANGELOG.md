@@ -15,11 +15,14 @@ Notable changes to Relearn are recorded here. The format follows
 - **Edit questions** in the ⋯ menu lists a topic's questions, newest first. Search,
   change or delete them, see your average and past answers for each, and sort by
   how well you have done.
-- Start a topic's questions from its review, with **Answer my questions**.
+- Start a topic's questions from its review, with **Answer my questions**. Your score
+  suggests a rating, which you can still change, and is saved with the review. You
+  can also add a question while reviewing.
 - **Progress**, a new view, shows how you have done over time: in every topic, one
   subject, or the topics you choose, by your reviews or your questions. Open it
   from the top of the window, or from a topic's ⋯ menu for just that topic.
-- **Past reviews** shows each time you studied the questions, with your answers.
+- **Past reviews** shows your score and answers with each review, and each time you
+  studied the questions on their own.
 
 ## 0.6.0 - 2027-01-01
 

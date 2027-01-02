@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { parseLocalDate as d } from '../../src/domain/localDate';
 import {
-  addQuestion, answersTo, changeQuestion, deleteQuestion, keepStudying, recordStudy, scoreOf, startStudy, stepStudy, weakQuestions,
+  addQuestion, answersTo, changeQuestion, deleteQuestion, keepStudying, recordStudy, scoreOf, startStudy, stepStudy, studyForReview, studyInReview, suggestRating,
+  weakQuestions,
   type AnswerResult, type StudySession,
 } from '../../src/domain/questions';
 import { validateTopics, type Topic } from '../../src/domain/topic';
@@ -48,6 +49,28 @@ describe('scoreOf', () => {
     expect(score('missed')).toEqual({ points: 0, answered: 1, percent: 0 });
     expect(score('got', 'got', 'partly')?.percent).toBe(83);
     expect(score()).toBeNull();
+  });
+});
+
+describe('in a review', () => {
+  test('80% suggests Good, 50% Hard, less Forgot', () => {
+    expect([100, 80, 79, 50, 49, 0].map((percent) => suggestRating({ points: 0, answered: 1, percent }))).toEqual(['good', 'good', 'hard', 'hard', 'forgot', 'forgot']);
+  });
+
+  test('belongs to the next review made that day', () => {
+    const study = { date: d('2027-01-12'), after: 1, answers: [{ id: 'q', question: 'q?', result: 'got' as const }], review: true as const };
+    const studied = { date: d('2027-01-10'), result: 'studied' as const };
+    const waiting = topic(['q'], { studies: [study], history: [studied] });
+    expect(studyForReview(waiting, d('2027-01-12'))).toBe(study);
+    expect(studyForReview(waiting, d('2027-01-13'))).toBeNull(); // not the next day
+    // One logged for an earlier day in between doesn't take it.
+    const logged = { ...waiting, history: [studied, { date: d('2027-01-11'), result: 'hard' as const }] };
+    expect([studyInReview(logged, 1), studyForReview(logged, d('2027-01-12'))]).toEqual([null, study]);
+    const reviewed = { ...logged, history: [...logged.history, { date: d('2027-01-12'), result: 'good' as const }] };
+    expect([studyInReview(reviewed, 2), studyForReview(reviewed, d('2027-01-12'))]).toEqual([study, null]);
+    // Starting over is not a review.
+    const restarted = { ...waiting, history: [studied, { ...studied, date: d('2027-01-12') }] };
+    expect([studyInReview(restarted, 1), studyForReview(restarted, d('2027-01-12'))]).toEqual([null, null]);
   });
 });
 

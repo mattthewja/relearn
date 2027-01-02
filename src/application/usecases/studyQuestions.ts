@@ -1,8 +1,8 @@
 import {
-  canKeepStudying, keepStudying, recordStudy, scoreOf, startStudy, stepStudy, type StudyScope, type StudySession, type StudyStep,
+  canKeepStudying, countForReview, keepStudying, recordStudy, scoreOf, startStudy, stepStudy, type StudyScope, type StudySession, type StudyStep,
 } from '../../domain/questions';
 import type { TopicId } from '../../domain/topic';
-import type { ChangeDto, StudyDto } from '../dto';
+import { toAnswerDto, type ChangeDto, type StudyDto } from '../dto';
 import type { Clock, RandomSource } from '../ports';
 import type { TopicWorkspace } from '../topicWorkspace';
 import { lastAnswerDto } from './getQuestions';
@@ -14,6 +14,15 @@ export class StartStudy {
 
   execute({ id, scope }: { readonly id: TopicId; readonly scope: StudyScope }): StudySession {
     return startStudy(this.workspace.find(id), scope, () => this.random.next());
+  }
+}
+
+/** Answer all the questions as part of a review, or go on with a session that was started before. */
+export class StudyInReview {
+  constructor(private readonly start: StartStudy) {}
+
+  execute({ id, session }: { readonly id: TopicId; readonly session: StudySession | null }): StudySession {
+    return countForReview(session ?? this.start.execute({ id, scope: 'all' }));
   }
 }
 
@@ -65,7 +74,7 @@ export class ShowStudy {
       canKeepStudying: canKeepStudying(session),
       current: current ? { ...current, last: lastAnswerDto(this.workspace.find(id), current.id) } : null,
       score: scoreOf(answers),
-      answers: answers.map(({ question, result, text }) => ({ question, result, text: text ?? null })),
+      answers: answers.map(toAnswerDto),
       unanswered,
     };
   }
