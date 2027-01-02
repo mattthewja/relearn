@@ -3,6 +3,22 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Give a topic a subject, such as a course, when you add it or from its ⋯ menu.
+  Then show one subject at a time, in Calendar and Lists. Reminders still cover
+  every topic.
+- Each subject has a color, which you can change from a topic's ⋯ menu.
+
+### Changed
+
+- Relearn opens with the calendar.
+- The calendar shows how a review went by shape: a circle for Good, a triangle
+  for Hard, a cross for Forgot, a diamond for Studied and a ring for due. Once
+  you use subjects, the color shows the subject.
+
 ## 0.5.0 - 2027-01-01
 
 ### Added

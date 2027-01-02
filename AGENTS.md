@@ -53,18 +53,32 @@ it is saved. Undoing a review puts its text and note back as the draft.
 A topic's ⋯ menu (`ActionsMenu`) floats over the page and never moves it. It is not
 a panel: opening it leaves the card's open panel as it is.
 
+Subjects: a topic has one subject or none, set when adding it or from its ⋯ menu.
+Names that differ only in capitals or outer spaces are the same (`subject.ts`).
+The row of subjects under the header (`SubjectFilterBar`, hidden until one is in
+use) limits Lists and Calendar, together with search. It only changes what is
+shown: scheduling and the reminder cover every topic. A topic added while a
+subject is shown gets it by default. When the shown subject has no topics left,
+everything is shown (`usableFilter`). The choice isn't saved.
+Each subject has one of eight colors (`SUBJECT_COLORS`), given automatically and
+changed for the whole subject in the same editor. It is saved on every topic in
+the subject, so it is exported and undone with them. The values in `styles.css`
+were picked to stay apart with red-green color blindness: don't change one alone.
+
 Past reviews (each topic's ⋯ menu) opens a `Dialog` listing the topic's
 `history`, newest first, with what was written. The text of one review can be
 deleted, and its note added, changed or removed; its rating and the schedule
 stay. Closing the dialog keeps a note being typed.
 
-Calendar (Lists / Calendar switch in the header): month grids one below the
+Calendar (Calendar / Lists switch in the header; Relearn opens with the calendar): month grids one below the
 other, in an area that scrolls (`CalendarMonths`). Only the months in view are
 drawn, from positions worked out in `src/ui/months.ts`, so a month's height must
 stay predictable. Scrolling and the arrows never change the picked day; Today
-does. Cells outside a month show faded dates without dots. Past days show
-what was done, from each topic's `history`: Good green, Hard amber, Forgot
-red, Studied (added or restarted) blue. Reviews waiting show as rings on
+does. Cells outside a month show faded dates without marks. Past days show
+what was done, from each topic's `history`, by shape (`Mark`): Good a circle, Hard a
+triangle, Forgot a cross, Studied (added or restarted) a diamond. The color is the
+subject's, gray without one; while no subject is in use, each result has its own
+color. Reviews waiting show as rings on
 their due date, or on today when late. The calendar is a filter: selecting a day shows the same
 lists and topic cards as Lists (the shared `TopicLists`), with only the
 topics done or due that day, so every card action works there. The cards also
@@ -168,13 +182,13 @@ Rules:
 
 ```json
 {
-  "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9",
+  "id": "t1", "name": "Cell respiration", "last": "2027-01-16", "stage": 1, "due": "2027-01-19", "notes": "Ch. 9", "subject": "Biology", "subjectColor": "blue",
   "history": [{ "date": "2027-01-15", "result": "studied" }, { "date": "2027-01-16", "result": "good", "recall": "Glycolysis, then the Krebs cycle" }]
 }
 ```
 
 `stage` is the number of fixed steps finished (0–4). `due` can be `null` in files
-from 0.4.0 and earlier; it is filled in when loading. `notes` is optional and left out when empty.
+from 0.4.0 and earlier; it is filled in when loading. `notes`, and `subject` with `subjectColor` (from 0.6.0), are optional and left out when empty.
 `history` lists what was done, oldest first: `studied` (added or restarted)
 or a rating (`good`, `hard`, `forgot`). It is optional; topics saved before it
 existed have none. A review's optional `recall` is what the user wrote, at most

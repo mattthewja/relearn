@@ -27,6 +27,7 @@ import {
 } from '../application/usecases/settingsUseCases';
 import { SetReviewNote } from '../application/usecases/setReviewNote';
 import { SetTopicNotes } from '../application/usecases/setTopicNotes';
+import { GetSubjectColor, SetTopicSubject } from '../application/usecases/setTopicSubject';
 import { UndoLastChange } from '../application/usecases/undoLastChange';
 import {
   MemoryAppInfo, MemoryAutostart, MemoryDataLocation, MemoryNotifier, MemorySettingsRepository, MemoryTopicFiles,
@@ -109,6 +110,8 @@ export function createContainer(adapters: Adapters = isTauri() ? tauriAdapters()
       restart: new RestartTopic(workspace, clock),
       rename: new RenameTopic(workspace),
       setNotes: new SetTopicNotes(workspace),
+      setSubject: new SetTopicSubject(workspace),
+      subjectColor: new GetSubjectColor(workspace),
       remove: new DeleteTopic(workspace),
       undo: new UndoLastChange(workspace),
     },

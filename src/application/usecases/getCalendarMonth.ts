@@ -1,4 +1,5 @@
 import { dateFrom, daysInMonth, weekdayOf, type LocalDate } from '../../domain/localDate';
+import { colorFinder, inSubject, subjectOf, usableFilter, type SubjectFilter } from '../../domain/subject';
 import { dayMarks } from '../../domain/topic';
 import type { CalendarDayDto, CalendarEntryDto, CalendarMonthDto } from '../dto';
 import type { Clock } from '../ports';
@@ -8,6 +9,8 @@ export interface GetCalendarMonthInput {
   readonly year: number;
   /** 1 is January. */
   readonly month: number;
+  /** Only this subject's topics. */
+  readonly subject?: SubjectFilter;
 }
 
 /**
@@ -18,7 +21,7 @@ export interface GetCalendarMonthInput {
 export class GetCalendarMonth {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 
-  execute(input?: GetCalendarMonthInput): CalendarMonthDto {
+  execute(input?: Partial<GetCalendarMonthInput>): CalendarMonthDto {
     const today = this.clock.today();
     const year = input?.year ?? Number(today.slice(0, 4));
     const month = input?.month ?? Number(today.slice(5, 7));
@@ -34,9 +37,12 @@ export class GetCalendarMonth {
       else map.set(date, [entry]);
     };
 
-    for (const topic of this.workspace.all) {
+    const filter = usableFilter(this.workspace.all, input?.subject ?? null);
+    const colorOf = colorFinder(this.workspace.all);
+    for (const topic of this.workspace.all.filter((t) => inSubject(t, filter))) {
+      const entry = { topicId: topic.id, name: topic.name, subject: subjectOf(topic), subjectColor: colorOf(topic) };
       for (const { date, kind } of dayMarks(topic, today)) {
-        if (inMonth(date)) add(kind === 'due' ? due : done, date, { topicId: topic.id, name: topic.name, kind });
+        if (inMonth(date)) add(kind === 'due' ? due : done, date, { ...entry, kind });
       }
     }
 

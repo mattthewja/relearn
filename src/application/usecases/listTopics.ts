@@ -1,4 +1,5 @@
 import type { LocalDate } from '../../domain/localDate';
+import { colorFinder, inSubject, subjectOf, subjectsOf, usableFilter, type SubjectFilter } from '../../domain/subject';
 import { dayMarks, type Topic } from '../../domain/topic';
 import { toTopicDto, type TopicDto, type TopicListDto } from '../dto';
 import type { Clock } from '../ports';
@@ -9,6 +10,8 @@ export interface ListTopicsInput {
   readonly query?: string;
   /** Show only topics on this day of the calendar. */
   readonly on?: LocalDate;
+  /** Show only this subject's topics. */
+  readonly subject?: SubjectFilter;
 }
 
 const byName = (a: TopicDto, b: TopicDto) => a.name.localeCompare(b.name);
@@ -18,6 +21,17 @@ export const nameMatches = (query: string) => {
   const needle = query.trim().toLowerCase();
   return (topic: Topic) => !needle || topic.name.toLowerCase().includes(needle);
 };
+
+/** The subjects to choose from, and the filter to really use. */
+export function subjectFacts(
+  topics: readonly Topic[], asked: SubjectFilter,
+): Pick<TopicListDto, 'subjects' | 'someWithoutSubject' | 'subjectFilter'> {
+  return {
+    subjects: subjectsOf(topics),
+    someWithoutSubject: topics.some((t) => subjectOf(t) === null),
+    subjectFilter: usableFilter(topics, asked),
+  };
+}
 
 /** Sort topics into the two lists. */
 export function inLists(dtos: readonly TopicDto[]): Pick<TopicListDto, 'due' | 'later'> {
@@ -31,17 +45,20 @@ export function inLists(dtos: readonly TopicDto[]): Pick<TopicListDto, 'due' | '
 export class ListTopics {
   constructor(private readonly workspace: TopicWorkspace, private readonly clock: Clock) {}
 
-  execute({ query = '', on }: ListTopicsInput = {}): TopicListDto {
+  execute({ query = '', on, subject = null }: ListTopicsInput = {}): TopicListDto {
     const today = this.clock.today();
     const named = nameMatches(query);
-    const matches = (t: Topic) => named(t)
+    const facts = subjectFacts(this.workspace.all, subject);
+    const matches = (t: Topic) => named(t) && inSubject(t, facts.subjectFilter)
       && (on === undefined || dayMarks(t, today).some((mark) => mark.date === on));
-    const dtos = this.workspace.all.filter(matches).map((t) => toTopicDto(t, today));
+    const colorOf = colorFinder(this.workspace.all);
+    const dtos = this.workspace.all.filter(matches).map((t) => toTopicDto(t, today, colorOf(t)));
     return {
       today,
       total: this.workspace.all.length,
       ...inLists(dtos),
       canUndo: this.workspace.canUndo,
+      ...facts,
     };
   }
 }

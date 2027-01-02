@@ -20,6 +20,7 @@ import {
 } from '../../src/application/usecases/settingsUseCases';
 import { SetReviewNote } from '../../src/application/usecases/setReviewNote';
 import { SetTopicNotes } from '../../src/application/usecases/setTopicNotes';
+import { SetTopicSubject } from '../../src/application/usecases/setTopicSubject';
 import { UndoLastChange } from '../../src/application/usecases/undoLastChange';
 import { localDateOf, parseLocalDate as d, type LocalDate } from '../../src/domain/localDate';
 import { DEFAULT_SETTINGS } from '../../src/application/settings';
@@ -182,7 +183,7 @@ describe('logging a past review', () => {
       loggedOn: '2027-01-18',
     });
     const days = new GetCalendarMonth(workspace, clock).execute().days;
-    expect(days[17]?.entries).toEqual([{ topicId: 'a', name: 'Photosynthesis', kind: 'forgot' }]);
+    expect(days[17]?.entries).toEqual([{ topicId: 'a', name: 'Photosynthesis', kind: 'forgot', subject: null, subjectColor: null }]);
     expect(await new UndoLastChange(workspace).execute())
       .toEqual({ kind: 'undone', review: { topicId: 'a', recall: null, note: 'ATP', loggedOn: '2027-01-18' } });
     expect(repo.saved).toEqual(seed);
@@ -273,7 +274,7 @@ describe('what was written in reviews', () => {
     clock.moment = new Date(2027, 0, 23, 10, 0);
     await review('');
     expect(past()).toEqual({
-      topicId: 'a', name: 'Photosynthesis', today: '2027-01-23',
+      topicId: 'a', name: 'Photosynthesis', subjectColor: null, today: '2027-01-23',
       entries: [
         { index: 1, date: '2027-01-23', result: 'hard', recall: null, note: null },
         { index: 0, date: '2027-01-20', result: 'hard', recall: 'light reactions', note: null },
@@ -534,5 +535,79 @@ describe('settings', () => {
   test('about shows the version and data folder', async () => {
     const info = new MemoryAppInfo({ version: '0.2.0', dataFolder: 'C:/Data/Relearn' });
     expect(await new GetAbout(info).execute()).toEqual({ version: '0.2.0', dataFolder: 'C:/Data/Relearn' });
+  });
+});
+
+describe('subjects', () => {
+  const set = (id: string, subject: string) => new SetTopicSubject(workspace).execute({ id, subject });
+  const list = (input: Parameters<ListTopics['execute']>[0] = {}) => new ListTopics(workspace, clock).execute(input);
+  const shown = (input: Parameters<ListTopics['execute']>[0]) => {
+    const { due, later } = list(input);
+    return [...due, ...later].map((t) => t.id);
+  };
+  const saved = async (id: string) => (await repo.load()).find((t) => t.id === id);
+
+  test('setting, changing, removing and undoing are saved, and the schedule stays', async () => {
+    expect(await set('a', ' Biology ')).toEqual({ kind: 'subject-set', name: 'Photosynthesis', subject: 'Biology' });
+    expect(await saved('a')).toEqual({ ...seed[0], subject: 'Biology', subjectColor: 'blue' });
+    await set('a', 'Botany');
+    expect(await set('a', '')).toEqual({ kind: 'subject-set', name: 'Photosynthesis', subject: null });
+    expect(await saved('a')).toEqual(seed[0]);
+    await new UndoLastChange(workspace).execute();
+    expect((await saved('a'))?.subject).toBe('Botany');
+  });
+
+  test('a topic can be added with one, written as it already is', async () => {
+    await set('a', 'Biology');
+    await new AddTopic(workspace, clock, new CountingIds()).execute({ name: 'Osmosis', studied: d('2027-01-20'), subject: 'biology' });
+    expect((await saved('id1'))?.subject).toBe('Biology');
+    expect(list().subjects).toEqual([{ name: 'Biology', color: 'blue' }]);
+  });
+
+  test('the filter works alone, with search and for a day', async () => {
+    await set('a', 'Biology');
+    await set('b', 'Biology');
+    expect(list()).toMatchObject({ subjects: [{ name: 'Biology', color: 'blue' }], someWithoutSubject: true, subjectFilter: null, total: 3 });
+    const biology = { name: 'Biology' };
+    expect(shown({ subject: biology })).toEqual(['a', 'b']);
+    expect(shown({ subject: { name: null } })).toEqual(['c']);
+    expect(shown({ subject: biology, query: 'mito' })).toEqual(['b']);
+    expect(shown({ subject: biology, query: 'enzymes' })).toEqual([]);
+    expect(shown({ subject: biology, on: d('2027-01-20') })).toEqual(['a']);
+    expect(shown({ subject: { name: null }, on: d('2027-01-20') })).toEqual([]);
+  });
+
+  test('when its last topic leaves, everything is shown', async () => {
+    await set('a', 'Biology');
+    await set('a', 'Botany');
+    const all = list({ subject: { name: 'Biology' } });
+    expect(all).toMatchObject({ subjectFilter: null, subjects: [{ name: 'Botany', color: 'blue' }] });
+    expect(all.due.length + all.later.length).toBe(3);
+  });
+
+  test('a new color shows everywhere in the subject, and can be undone', async () => {
+    await set('a', 'Biology');
+    await set('c', 'Biology');
+    const recolor = (id: string, subject: string) => new SetTopicSubject(workspace).execute({ id, subject, color: 'teal' });
+    expect(await recolor('a', 'Biology')).toEqual({ kind: 'subject-recolored', subject: 'Biology' });
+    const colors = () => new GetCalendarMonth(workspace, clock).execute().days.flatMap((day) => day.entries.map((e) => e.subjectColor));
+    expect(colors()).toEqual(['teal', 'teal']);
+    expect(list().later.map((t) => t.subjectColor)).toEqual(['teal', null]);
+    expect(new GetPastReviews(workspace, clock).execute('a').subjectColor).toBe('teal');
+    await new UndoLastChange(workspace).execute();
+    expect(colors()).toEqual(['blue', 'blue']);
+    expect(await recolor('b', 'Art')).toEqual({ kind: 'subject-set', name: 'Mitosis', subject: 'Art' });
+  });
+
+  test('the calendar and the list for logging a review follow it', async () => {
+    await set('a', 'Biology');
+    const names = (subject: { name: string | null } | null) => new GetCalendarMonth(workspace, clock).execute({ subject })
+      .days.flatMap((day) => day.entries.map((e) => e.name));
+    expect(names(null)).toEqual(['Photosynthesis', 'Enzymes']);
+    expect(names({ name: 'biology' })).toEqual(['Photosynthesis']);
+    expect(names({ name: null })).toEqual(['Enzymes']);
+    const loggable = new ListLoggableTopics(workspace, clock).execute({ day: d('2027-01-18'), subject: { name: 'Biology' } });
+    expect([...loggable.list.due, ...loggable.list.later].map((t) => t.id)).toEqual(['a']);
+    expect(loggable.unavailable).toEqual([]);
   });
 });

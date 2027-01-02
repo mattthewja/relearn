@@ -1,6 +1,6 @@
 // Screen state, kept in one place. Every change goes through the controllers.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AboutDto, ChangeDto, SettingsDto, TopicListDto } from '../../application/dto';
+import type { AboutDto, ChangeDto, SettingsDto, SubjectFilter, TopicListDto } from '../../application/dto';
 import type { Container } from '../../composition/container';
 import {
   draftKey, draftOf, EMPTY_DRAFT, noteEditKey, withDraft, withNoteEdit, withRestoredDraft, type Draft, type Drafts, type DraftWait,
@@ -24,7 +24,7 @@ export type LoadStatus =
  * the list for logging a review on that day, which can show a topic a second time.
  */
 export type OpenPanel =
-  | { readonly id: string; readonly kind: 'review' | 'log' | 'rename' | 'date' | 'notes'; readonly logDay?: string | undefined }
+  | { readonly id: string; readonly kind: 'review' | 'log' | 'rename' | 'subject' | 'date' | 'notes'; readonly logDay?: string | undefined }
   | null;
 
 const TOAST_MS = 6000;
@@ -47,7 +47,22 @@ export function useRelearn(container: Container) {
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
 
-  const refresh = useCallback(() => setList(topics.list(queryRef.current)), [topics]);
+  /** What the lists are limited to. Follows the lists: they show everything once a subject is gone. */
+  const subjectRef = useRef<SubjectFilter>(null);
+  const readList = useCallback(() => {
+    const next = topics.list(queryRef.current, subjectRef.current);
+    subjectRef.current = next.subjectFilter;
+    setList(next);
+    return next;
+  }, [topics]);
+  const refresh = useCallback(() => { readList(); }, [readList]);
+
+  /** Show one subject. What is open on a card closes, as the card may not be shown any more. */
+  const showSubject = useCallback((filter: SubjectFilter) => {
+    subjectRef.current = filter;
+    setPanel(null);
+    refresh();
+  }, [refresh]);
 
   const showToast = useCallback((message: string, canUndo: boolean) => {
     setToast({ id: Date.now(), message, canUndo });
@@ -94,8 +109,7 @@ export function useRelearn(container: Container) {
     try {
       const result = await action();
       if (!inPlace) setPanel(null);
-      const next = topics.list(queryRef.current);
-      setList(next);
+      const next = readList();
       if (inPlace) setToast(null); // its Undo would now reverse this change instead
       else if (result) showToast(describeChange(result, next.today), result.kind !== 'undone');
       return true;
@@ -103,7 +117,7 @@ export function useRelearn(container: Container) {
       showToast(err instanceof Error ? err.message : String(err), false);
       return false;
     }
-  }, [topics, showToast]);
+  }, [readList, showToast]);
 
   const setDraft = useCallback((key: string, part: Partial<Draft>) => setDrafts((all) => withDraft(all, key, part)), []);
 
@@ -184,7 +198,7 @@ export function useRelearn(container: Container) {
 
   return {
     status, list, settings, about, toast, panel, query, drafts, noteEdits, pastReviewsOf,
-    setQuery, setPanel, setDraft, setNoteEdit, setPastReviewsOf, change, rate, undo, refreshSettings,
+    setQuery, showSubject, setPanel, setDraft, setNoteEdit, setPastReviewsOf, change, rate, undo, refreshSettings,
     setOpenAtLogin, setReminderTime, setRemindersOn, setTheme, setWeekStart,
     dismissToast: () => setToast(null),
     revealDataFile: () => topics.revealDataFile(),

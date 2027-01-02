@@ -13,6 +13,7 @@
   --hard: light-dark(#b7791f, #f2c94c);
   --forgot: light-dark(#c62828, #ef5350);
   --studied: light-dark(#3d6fb6, #8ab4f8);
+  --no-subject: light-dark(#646866, #747874);
   --warn-bg: light-dark(#fdf0e6, #3a2a1f);
   --radius: 10px;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Ubuntu, Cantarell, "Noto Sans", sans-serif;
@@ -68,7 +69,8 @@ form.add {
   padding: 14px;
 }
 form.add label { display: flex; flex-direction: column; gap: 4px; }
-form.add .grow { flex: 1 1 200px; }
+form.add .whole { flex: 1 0 100%; }
+form.add .grow { flex: 1 1 90px; min-width: 0; }
 .label { font-size: 0.8rem; color: var(--muted); }
 
 .search { width: 100%; margin-top: 16px; }
@@ -83,6 +85,8 @@ form.add .grow { flex: 1 1 200px; }
 .topic-name { font-weight: 600; overflow-wrap: anywhere; }
 .topic-meta { font-size: 0.85rem; color: var(--muted); }
 .topic-meta .late { color: var(--due); }
+.topic-subject { font-weight: 600; overflow-wrap: anywhere; }
+.topic-subject .subject-dot { margin-right: 5px; }
 .topic-row input[type="text"] { width: 100%; }
 /* A topic's ⋯ menu: over the page, placed by ActionsMenu. */
 .menu {
@@ -198,6 +202,28 @@ input[type="time"], select {
   color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, var(--card));
 }
 
+/* One subject at a time */
+.subject-edit { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.subject-edit > input { width: min(260px, 100%); }
+.subject-edit > input:focus-visible { outline-offset: -2px; } /* the card's animation cuts off what is outside */
+.subject-edit .inline { margin-top: 0; }
+.colors { display: flex; flex-wrap: wrap; gap: 4px; border: 0; margin: 0; padding: 0; }
+.colors legend { padding: 0; margin-bottom: 4px; overflow-wrap: anywhere; }
+.colors label { position: relative; display: grid; place-items: center; width: 30px; height: 30px; }
+.colors input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.colors .subject-dot { width: 18px; height: 18px; pointer-events: none; }
+.colors input:checked + .subject-dot { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
+.colors input:focus-visible + .subject-dot { outline: 2px solid var(--accent); outline-offset: 4px; }
+.subject-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.subject-filter button {
+  padding: 3px 12px; border-radius: 999px; font-size: 0.9rem; color: var(--muted);
+  display: flex; align-items: center; gap: 6px; max-width: 200px;
+}
+.subject-name { overflow: hidden; text-overflow: ellipsis; }
+.subject-filter button[aria-pressed="true"] {
+  color: var(--accent); border-color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+
 /* Preferences: export and import */
 .pref-section [role="status"] p { margin: 0; overflow-wrap: anywhere; }
 .transfer-error { font-size: 0.85rem; color: var(--danger); }
@@ -232,42 +258,48 @@ input[type="time"], select {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden;
   background: var(--card); border: 1px solid var(--line);
 }
-/* Days of the month before or after: no box and no dots, only a faded number. */
+/* Days of the month before or after: no box and no marks, only a faded number. */
 .edge-day { display: flex; border: 1px solid transparent; color: var(--muted); font-size: 0.85rem; line-height: 1.4; opacity: 0.7; }
 .edge-day:hover { border-color: var(--line); opacity: 1; }
 .day.today .day-number { background: var(--accent); color: var(--accent-text); border-radius: 999px; padding: 0 6px; font-weight: 600; }
 .day.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .day-number { font-size: 0.85rem; line-height: 1.4; }
-.dots { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; flex: none; }
-.dot.good { background: var(--good); }
-.dot.hard { background: var(--hard); }
-.dot.forgot { background: var(--forgot); }
-.dot.studied { background: var(--studied); }
-.dot.due { border: 2px solid var(--accent); width: 8px; height: 8px; box-sizing: border-box; }
+.marks { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+/* The shape says what was done. The color is the subject's, or the result's while no subject is in use. */
+.mark { width: 10px; height: 10px; flex: none; fill: currentColor; }
+.mark .stroke { fill: none; stroke: currentColor; }
+.mark.good:not([data-subject]) { color: var(--good); }
+.mark.hard:not([data-subject]) { color: var(--hard); }
+.mark.forgot:not([data-subject]) { color: var(--forgot); }
+.mark.studied:not([data-subject]) { color: var(--studied); }
+.mark.due:not([data-subject]) { color: var(--accent); }
+.subject-dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; flex: none; background: currentColor; }
+/* Eight colors that stay apart from each other, also with red-green color blindness. */
+[data-subject="blue"] { color: light-dark(#003fda, #46a2fd); }
+[data-subject="orange"] { color: light-dark(#de7519, #e58212); }
+[data-subject="green"] { color: light-dark(#296904, #69e629); }
+[data-subject="purple"] { color: light-dark(#8e6ffb, #804efa); }
+[data-subject="teal"] { color: light-dark(#008a9a, #2ce6ff); }
+[data-subject="red"] { color: light-dark(#d40237, #df212a); }
+[data-subject="pink"] { color: light-dark(#890a6e, #f259c8); }
+[data-subject="brown"] { color: light-dark(#58290a, #edd4ab); }
+[data-subject="none"] { color: var(--no-subject); }
 .more { font-size: 0.7rem; line-height: 8px; color: var(--muted); }
-/* Narrow days: smaller dots, so four fit in one row and the count below them isn't cut off. */
+/* Narrow days: smaller marks, so four fit in one row and the count below them isn't cut off. */
 @media (max-width: 480px) {
-  .day, .edge-day { padding: 6px 4px; }
-  .day .dots { gap: 4px 2px; }
-  .day .dot { width: 6px; height: 6px; }
-  .day .dot.due { border-width: 1.5px; }
-}
-/* Narrow days: smaller dots, so four fit in one row and the count below them isn't cut off. */
-@media (max-width: 480px) {
-  .day, .edge-day { padding: 6px 4px; }
-  .day .dots { gap: 4px 2px; }
-  .day .dot { width: 6px; height: 6px; }
-  .day .dot.due { border-width: 1.5px; }
+  .day, .edge-day { padding: 6px 3px; }
+  .day .marks { gap: 4px 1px; }
+  .day .mark { width: 8px; height: 8px; }
 }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 0.8rem; color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: 6px; }
 .day-detail { margin-top: 20px; }
 .day-detail .day-title { margin: 0 0 8px; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--text); }
 .day-detail .day-title .muted { font-weight: 400; }
-.day-add { display: flex; gap: 8px; }
-.day-add input { flex: 1; min-width: 0; }
+.day-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.day-add input { flex: 3 1 180px; min-width: 0; }
+.day-add input + input { flex: 1 1 110px; }
 .day-detail section h2 { margin-top: 20px; }
 .day-detail > .hint, .more-topics { margin-top: 16px; }
 .more-topics > div { margin: 0 -5px; padding: 0 5px 3px; } /* room for focus outlines */

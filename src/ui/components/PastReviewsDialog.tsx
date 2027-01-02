@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { PastReviewDto, PastReviewsDto } from '../../application/dto';
+import type { PastReviewDto, PastReviewsDto, SubjectColor } from '../../application/dto';
 import { noteEditKey, type NoteEdits } from '../drafts';
 import { KIND_LABELS, shortDate } from '../format';
 import { Dialog } from './Dialog';
+import { Mark } from './Mark';
 
 interface Props {
   /** Null while closed. */
   past: PastReviewsDto | null;
+  /** Marks have their subject's color, not one for the result. */
+  bySubject: boolean;
   /** Notes being edited. They stay when the dialog closes. */
   noteEdits: NoteEdits;
   onNoteEdit: (topicId: string, index: number, text: string | null) => void;
@@ -26,7 +29,7 @@ export function PastReviewsDialog({ past, onClose, ...rest }: Props) {
   );
 }
 
-function PastReviews({ past, noteEdits, onNoteEdit, onSaveNote, onDeleteText, onUndo }:
+function PastReviews({ past, bySubject, noteEdits, onNoteEdit, onSaveNote, onDeleteText, onUndo }:
   Omit<Props, 'past' | 'onClose'> & { past: PastReviewsDto }) {
   // Nothing else can change while the dialog is open, so Undo always reverses this change.
   const [changed, setChanged] = useState<{ index: number; message: string } | null>(null);
@@ -49,7 +52,7 @@ function PastReviews({ past, noteEdits, onNoteEdit, onSaveNote, onDeleteText, on
         {past.entries.map((entry) => {
           const { index } = entry;
           return (
-            <PastReview key={index} entry={entry} today={past.today}
+            <PastReview key={index} entry={entry} color={bySubject ? past.subjectColor : undefined} today={past.today}
               message={changed?.index === index ? changed.message : null}
               edit={noteEdits[noteEditKey(past.topicId, index)] ?? null}
               onEdit={(text) => onNoteEdit(past.topicId, index, text)}
@@ -68,6 +71,7 @@ function PastReviews({ past, noteEdits, onNoteEdit, onSaveNote, onDeleteText, on
 
 interface EntryProps {
   entry: PastReviewDto;
+  color: SubjectColor | null | undefined;
   today: string;
   /** What was just changed here, while it can be undone. */
   message: string | null;
@@ -79,7 +83,7 @@ interface EntryProps {
   onUndo: () => Promise<boolean>;
 }
 
-function PastReview({ entry, today, message, edit, onEdit, onSaveNote, onDeleteText, onUndo }: EntryProps) {
+function PastReview({ entry, color, today, message, edit, onEdit, onSaveNote, onDeleteText, onUndo }: EntryProps) {
   const noteButton = useRef<HTMLButtonElement>(null);
   const date = shortDate(entry.date, today);
   const isReview = entry.result !== 'studied';
@@ -92,7 +96,7 @@ function PastReview({ entry, today, message, edit, onEdit, onSaveNote, onDeleteT
   return (
     <li>
       <div className="entry-row">
-        <span className={`dot ${entry.result}`} aria-hidden="true" />
+        <Mark kind={entry.result} color={color} />
         <span className="past-result">{KIND_LABELS[entry.result]}</span>
         <span className="muted">{date}</span>
         <span className="past-actions">

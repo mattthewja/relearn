@@ -11,7 +11,7 @@ import { TransferController } from '../../src/interface/controllers/transferCont
 
 const clock: Clock = { now: () => new Date(2027, 0, 20, 10), today: () => d('2027-01-20') };
 const topic = (id: string, name: string): Topic => ({
-  id, name, last: d('2027-01-19'), stage: 0, due: d('2027-01-20'), notes: `about ${name}`,
+  id, name, last: d('2027-01-19'), stage: 0, due: d('2027-01-20'), notes: `about ${name}`, subject: 'Biology', subjectColor: 'teal',
   history: [{ date: d('2027-01-18'), result: 'studied' }, { date: d('2027-01-19'), result: 'forgot', recall: `${name}?`, note: 'all of it' }],
 });
 const mine = [topic('a', 'Enzymes'), topic('b', 'Mitosis')];

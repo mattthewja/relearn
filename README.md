@@ -27,15 +27,20 @@ offline.
    review, and again at every later one. Relearn suggests 2 months, then 4, 8
    and 12 if it keeps going well.
 
-The window has two lists: **Due now** and **Coming up**. Each topic can have notes, such as where the material is or a
+**Lists**, at the top, has two lists: **Due now** and **Coming up**. Each topic can have notes, such as where the material is or a
 few key points. What you write in each review is saved on your computer, and
 **Past reviews** in a topic's ⋯ menu shows it with your notes on what to work on,
 so you can see what you keep forgetting. You can also rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
-Switch to **Calendar** at the top and scroll through the months: each review
-you did, coloured by how it went (green Good, amber Hard, red Forgot, blue for
-a topic you studied), and the reviews coming up. Select a day to see just its
+Taking several courses? Give each topic a **subject**, when you add it or from its
+⋯ menu, and show one subject at a time with the buttons at the top. Each subject
+has its own color, which you can change. The daily reminder still covers every topic.
+
+Relearn opens with the **Calendar**. Scroll through the months to see each review
+you did, with a shape for how it went (circle Good, triangle Hard, cross Forgot,
+diamond for a topic you studied), and the reviews coming up as rings. Once you
+use subjects, the color shows the subject. Select a day to see just its
 topics, with everything you can do in the lists, or to add a topic you studied
 that day. Reviewed something away from your computer? Select the day and choose
 **Log a review**, or use **Log a past review** in the topic's ⋯ menu.

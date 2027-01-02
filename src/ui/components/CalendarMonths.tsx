@@ -5,6 +5,7 @@ import {
 import type { CalendarDayDto, CalendarMonthDto } from '../../application/dto';
 import { KIND_LABELS, longDate, weekdayName } from '../format';
 import { addDays, edgeDates, layoutMonths, monthAt, monthIndexOf, SIZES, type MonthIndex } from '../months';
+import { Mark } from './Mark';
 
 interface Props {
   /** The days of a month. */
@@ -13,11 +14,13 @@ interface Props {
   selected: string;
   onSelect: (date: string) => void;
   weekStartsOn: number;
+  /** Marks have their subject's color, not one for the result. */
+  bySubject: boolean;
   /** Holds the days, to give the keyboard back to the selected one. */
   daysRef: RefObject<HTMLDivElement | null>;
 }
 
-const MAX_DOTS = 4;
+const MAX_MARKS = 4;
 /** How far the calendar goes either way, in months. */
 const REACH = 1200;
 /** The arrows glide this far at most, and jump to anything further. */
@@ -33,7 +36,7 @@ const monthTitle = (index: MonthIndex) => {
 };
 
 /** Months one below the other, to scroll through and pick a day from. Scrolling doesn't change the picked day. */
-export function CalendarMonths({ month, today, selected, onSelect, weekStartsOn, daysRef }: Props) {
+export function CalendarMonths({ month, today, selected, onSelect, weekStartsOn, bySubject, daysRef }: Props) {
   const start = useRef(monthIndexOf(today)).current;
   const layout = useMemo(() => layoutMonths(start - REACH, start + REACH, weekStartsOn), [start, weekStartsOn]);
   /** The month at the top of the view. */
@@ -63,6 +66,16 @@ export function CalendarMonths({ month, today, selected, onSelect, weekStartsOn,
     const top = index === monthIndexOf(todayRef.current) ? todayTopRef.current() : layout.top(index);
     daysRef.current?.scrollTo({ top, behavior: 'instant' });
   }, [layout, daysRef]);
+
+  // When it becomes another day, keep today in view if it was.
+  const lastToday = useRef(today);
+  useEffect(() => {
+    const before = lastToday.current;
+    lastToday.current = today;
+    if (before !== today && shownRef.current === monthIndexOf(before)) {
+      daysRef.current?.scrollTo({ top: todayTopRef.current(), behavior: 'instant' });
+    }
+  }, [today, daysRef]);
 
   function showMonth(index: MonthIndex, top = layout.top(index)) {
     const far = Math.abs(index - shown) > GLIDE;
@@ -125,7 +138,7 @@ export function CalendarMonths({ month, today, selected, onSelect, weekStartsOn,
         onScrollEnd={() => { glidingTo.current = null; }}>
         <div className="months-track" style={{ height: layout.height }}>
           {drawn.map((index) => (
-            <Month key={index} index={index} top={layout.top(index)} month={month(index)} weekStartsOn={weekStartsOn}
+            <Month key={index} index={index} top={layout.top(index)} month={month(index)} weekStartsOn={weekStartsOn} bySubject={bySubject}
               selected={index === selectedMonth ? selected : null} onSelect={onSelect} onGoTo={goTo} />
           ))}
         </div>
@@ -139,13 +152,14 @@ interface MonthProps {
   top: number;
   month: CalendarMonthDto;
   weekStartsOn: number;
+  bySubject: boolean;
   /** The picked day, if it is in this month. */
   selected: string | null;
   onSelect: (date: string) => void;
   onGoTo: (date: string) => void;
 }
 
-const Month = memo(function Month({ index, top, month, weekStartsOn, selected, onSelect, onGoTo }: MonthProps) {
+const Month = memo(function Month({ index, top, month, weekStartsOn, bySubject, selected, onSelect, onGoTo }: MonthProps) {
   const title = monthTitle(index);
   const edges = edgeDates(index, weekStartsOn);
   return (
@@ -161,7 +175,7 @@ const Month = memo(function Month({ index, top, month, weekStartsOn, selected, o
       <div className="month-days">
         {edges.before.map((date) => <EdgeDay key={date} date={date} onGoTo={onGoTo} />)}
         {month.days.map((day) => (
-          <DayCell key={day.date} day={day} today={month.today} selected={day.date === selected} onSelect={onSelect} />
+          <DayCell key={day.date} day={day} bySubject={bySubject} today={month.today} selected={day.date === selected} onSelect={onSelect} />
         ))}
         {edges.after.map((date) => <EdgeDay key={date} date={date} onGoTo={onGoTo} />)}
       </div>
@@ -178,19 +192,20 @@ function EdgeDay({ date, onGoTo }: { date: string; onGoTo: (date: string) => voi
   );
 }
 
-function DayCell({ day, today, selected, onSelect }:
-  { day: CalendarDayDto; today: string; selected: boolean; onSelect: (date: string) => void }) {
-  const shown = day.entries.slice(0, MAX_DOTS);
+function DayCell({ day, bySubject, today, selected, onSelect }:
+  { day: CalendarDayDto; bySubject: boolean; today: string; selected: boolean; onSelect: (date: string) => void }) {
+  const shown = day.entries.slice(0, MAX_MARKS);
   const more = day.entries.length - shown.length;
-  // The dots are colour only, so the label says in words what they mean.
-  const label = [longDate(day.date, today), ...(day.isToday ? ['today'] : []), ...day.entries.map((e) => `${e.name}: ${KIND_LABELS[e.kind]}`)].join(', ');
+  // The marks are only shapes and colors, so the label says in words what they mean.
+  const inWords = day.entries.map((e) => `${e.name}${e.subject ? ` (${e.subject})` : ''}: ${KIND_LABELS[e.kind]}`);
+  const label = [longDate(day.date, today), ...(day.isToday ? ['today'] : []), ...inWords].join(', ');
   return (
-    <button type="button" data-date={day.date} aria-label={label} aria-pressed={selected}
+    <button type="button" data-date={day.date} aria-label={label} title={inWords.join('\n')} aria-pressed={selected}
       tabIndex={selected ? 0 : -1} className={`day${day.isToday ? ' today' : ''}${selected ? ' selected' : ''}`}
       onClick={() => onSelect(day.date)}>
       <span className="day-number">{day.day}</span>
-      <span className="dots" aria-hidden="true">
-        {shown.map((entry, i) => <span key={i} className={`dot ${entry.kind}`} />)}
+      <span className="marks" aria-hidden="true">
+        {shown.map((entry, i) => <Mark key={i} kind={entry.kind} color={bySubject ? entry.subjectColor : undefined} />)}
         {more > 0 && <span className="more">+{more}</span>}
       </span>
     </button>
