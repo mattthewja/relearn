@@ -6,9 +6,12 @@ import { subjectOf, type Subject, type SubjectColor, type SubjectFilter } from '
 import {
   currentNote, dueAfter, isEarlyReview, lastRecall, RATINGS, sectionOf, suggestedWait, type HistoryResult, type Rating, type Section, type Topic,
 } from '../domain/topic';
+import type { Measure, PeriodUnit, ProgressRange } from '../domain/progress';
+import type { AnswerResult, Score, StudySession } from '../domain/questions';
 import type { Theme } from './settings';
 
-export type { SubjectColor, SubjectFilter };
+export type { AnswerResult, Measure, ProgressRange, StudySession, SubjectColor, SubjectFilter };
+export type ScoreDto = Score;
 export type SubjectDto = Subject;
 
 export interface TopicDto {
@@ -36,6 +39,8 @@ export interface TopicDto {
   readonly lastRecall: { readonly date: string; readonly text: string } | null;
   /** What the user wanted to work on after the latest review. */
   readonly workOn: string | null;
+  /** How many questions of their own the user has for it. */
+  readonly questionCount: number;
 }
 
 /** How long until the next review, such as 2 months. */
@@ -50,8 +55,11 @@ export interface PastReviewsDto {
   readonly name: string;
   readonly subjectColor: SubjectColor | null;
   readonly today: string;
-  readonly entries: readonly PastReviewDto[];
+  readonly entries: readonly PastEntryDto[];
 }
+
+/** A review, or the topic being added or restarted; or a time its questions were studied. */
+export type PastEntryDto = PastReviewDto | PastStudyDto;
 
 export interface PastReviewDto {
   /** Its place in the topic's history, for changing it. */
@@ -62,6 +70,124 @@ export interface PastReviewDto {
   readonly recall: string | null;
   /** What the user wanted to work on next, if anything. */
   readonly note: string | null;
+}
+
+/** One question as it was asked, and how the user's answer went. */
+export interface AnswerDto {
+  readonly question: string;
+  readonly result: AnswerResult;
+  /** What the user wrote, if anything. */
+  readonly text: string | null;
+}
+
+export interface PastStudyDto {
+  readonly result: 'questions';
+  /** Its place among the topic's studies. */
+  readonly index: number;
+  readonly date: string;
+  readonly score: ScoreDto;
+  readonly unanswered: number;
+  readonly answers: readonly AnswerDto[];
+}
+
+/** How a question went one time it was answered. */
+export interface DatedAnswerDto {
+  readonly date: string;
+  readonly result: AnswerResult;
+  readonly text: string | null;
+}
+
+export interface QuestionDto {
+  readonly id: string;
+  readonly question: string;
+  readonly answer: string;
+  /** Null if it was never answered. */
+  readonly last: DatedAnswerDto | null;
+}
+
+/** newest: added last. weakest, strongest: by average score, with questions never answered at the end. */
+export type QuestionSort = 'newest' | 'weakest' | 'strongest';
+
+/** A question with how the user has done on it over time. */
+export interface ListedQuestionDto extends QuestionDto {
+  /** Null if it was never answered. */
+  readonly stats: (ScoreDto & { readonly counts: Readonly<Record<AnswerResult, number>> }) | null;
+  /** Every saved answer, newest first. */
+  readonly history: readonly DatedAnswerDto[];
+}
+
+export interface QuestionsDto {
+  readonly topicId: string;
+  readonly name: string;
+  readonly today: string;
+  /** How many questions the topic has, whatever is listed. */
+  readonly total: number;
+  readonly questions: readonly ListedQuestionDto[];
+  /** How many were missed or partly known last time. */
+  readonly weakCount: number;
+  /** Over every saved answer to these questions; null if there is none. */
+  readonly score: ScoreDto | null;
+}
+
+/** A session as it is now. */
+export interface StudyDto {
+  /** answering: each question once, for the score. practicing: another round, which doesn't change it. done: the summary. */
+  readonly phase: 'answering' | 'practicing' | 'done';
+  readonly today: string;
+  /** 1 is the first round. */
+  readonly round: number;
+  /** Which question of this round is being asked, out of `total`. */
+  readonly number: number;
+  readonly total: number;
+  /** How many were missed, partly known and known in this round. */
+  readonly results: Readonly<Record<AnswerResult, number>>;
+  /** Whether there can be another round. */
+  readonly canKeepStudying: boolean;
+  /** The question being asked; null when done. */
+  readonly current: QuestionDto | null;
+  /** From the first round. Null while nothing is answered. */
+  readonly score: ScoreDto | null;
+  readonly answers: readonly AnswerDto[];
+  readonly unanswered: number;
+}
+
+/** A share of the points that could be had, from 0 to 100, over how many reviews or answers. */
+export interface ScoreShareDto {
+  readonly percent: number;
+  readonly count: number;
+}
+
+/** The average of one day, week or month. Those without results are left out. */
+export interface PeriodShareDto extends ScoreShareDto {
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface ProgressTopicDto {
+  readonly id: string;
+  readonly name: string;
+  readonly subject: string | null;
+  readonly subjectColor: SubjectColor | null;
+  readonly archived: boolean;
+}
+
+/** Results over time, for the topics that the filters leave. */
+export interface ProgressDto {
+  readonly today: string;
+  /** The first day shown. The last is today. */
+  readonly from: string;
+  /** What each point of the average covers. */
+  readonly unit: PeriodUnit;
+  /** The topics to choose from, by name: all in the subject. */
+  readonly choices: readonly ProgressTopicDto[];
+  /** Those chosen; none means all. */
+  readonly chosenIds: readonly string[];
+  /** Null when there are no results in this time. */
+  readonly total: ScoreShareDto | null;
+  /** Of all shown topics together. */
+  readonly average: readonly PeriodShareDto[];
+  /** Those with results in this time, the weakest first, each with its own averages. */
+  readonly topics: readonly (ProgressTopicDto & ScoreShareDto & { readonly points: readonly PeriodShareDto[] })[];
 }
 
 export interface TopicListDto {
@@ -146,6 +272,7 @@ export type ChangeDto =
   /** archived false: restored. */
   | { readonly kind: 'archived'; readonly archived: boolean; readonly name: string; readonly due: string }
   | { readonly kind: 'subject-archived'; readonly archived: boolean; readonly subject: string; readonly count: number }
+  | { readonly kind: 'question-added' | 'question-changed' | 'question-deleted' | 'studied-questions'; readonly name: string }
   | { readonly kind: 'deleted'; readonly name: string }
   | { readonly kind: 'imported'; readonly mode: ImportMode; readonly count: number }
   /** review: when a review was undone, which topic it was of and what had been written in it. */
@@ -220,5 +347,6 @@ export function toTopicDto(
     suggestedWaits: byRating((r) => suggestedWait(topic, r, reviewDay)),
     lastRecall: lastRecall(topic),
     workOn: currentNote(topic),
+    questionCount: topic.questions?.length ?? 0,
   };
 }

@@ -53,6 +53,13 @@ export function withRestoredDraft(
   return withDraft(drafts, key, { recall: join(undone.recall, since.recall), note: join(undone.note, since.note) });
 }
 
+/** A question being written, or changed when it has an id. */
+export interface QuestionDraft {
+  readonly questionId: string | null;
+  readonly question: string;
+  readonly answer: string;
+}
+
 /** Notes on past reviews being edited, by topic and place in its history. */
 export type NoteEdits = Readonly<Record<string, string>>;
 

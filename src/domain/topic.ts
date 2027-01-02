@@ -2,6 +2,7 @@
 // returns a new topic and never changes the one passed in.
 import { DomainError } from './errors';
 import { isLocalDate, type LocalDate } from './localDate';
+import { isQuestion, isStudy, type Question, type Study } from './questions';
 import { dateAfter, dueFor, isStage, LAST_STAGE, suggestWait, type Stage, type Wait } from './schedule';
 
 export type TopicId = string;
@@ -23,6 +24,10 @@ export interface Topic {
   readonly archived?: boolean;
   /** What was done on which day, oldest first. Left out when empty (data from before it was kept). */
   readonly history?: readonly HistoryEntry[];
+  /** The user's own questions; see questions.ts. Left out when empty. */
+  readonly questions?: readonly Question[];
+  /** Each time the questions were studied, oldest first. Left out when empty. */
+  readonly studies?: readonly Study[];
 }
 
 /** How a review went. */
@@ -292,6 +297,12 @@ export function validateTopics(data: unknown): Topic[] {
     if (r.archived !== undefined && typeof r.archived !== 'boolean') throw new DomainError(`${where} has an invalid "archived" value.`);
     if (r.history !== undefined && !(Array.isArray(r.history) && r.history.every(isHistoryEntry))) {
       throw new DomainError(`${where} has an invalid history.`);
+    }
+    if (r.questions !== undefined && !(Array.isArray(r.questions) && r.questions.every(isQuestion))) {
+      throw new DomainError(`${where} has an invalid question.`);
+    }
+    if (r.studies !== undefined && !(Array.isArray(r.studies) && r.studies.every(isStudy))) {
+      throw new DomainError(`${where} has an invalid study session.`);
     }
   });
   return (data as Parameters<typeof withDate>[0][]).map(withDate);

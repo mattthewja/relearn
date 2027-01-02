@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { PastReviewDto, PastReviewsDto, SubjectColor } from '../../application/dto';
+import type { PastReviewDto, PastReviewsDto, PastStudyDto, SubjectColor } from '../../application/dto';
 import { noteEditKey, type NoteEdits } from '../drafts';
-import { KIND_LABELS, shortDate } from '../format';
+import { KIND_LABELS, scoreText, shortDate } from '../format';
+import { AnswerList } from './AnswerList';
 import { Dialog } from './Dialog';
 import { Mark } from './Mark';
+import { UndoRow } from './UndoRow';
 
 interface Props {
   /** Null while closed. */
@@ -50,6 +52,7 @@ function PastReviews({ past, bySubject, noteEdits, onNoteEdit, onSaveNote, onDel
       {past.entries.length === 0 && <p className="empty">No reviews yet.</p>}
       <ol className="past-reviews">
         {past.entries.map((entry) => {
+          if (entry.result === 'questions') return <PastStudy key={`questions-${entry.index}`} study={entry} today={past.today} />;
           const { index } = entry;
           return (
             <PastReview key={index} entry={entry} color={bySubject ? past.subjectColor : undefined} today={past.today}
@@ -66,6 +69,23 @@ function PastReviews({ past, bySubject, noteEdits, onNoteEdit, onSaveNote, onDel
         })}
       </ol>
     </>
+  );
+}
+
+/** The questions were studied outside a review. */
+function PastStudy({ study, today }: { study: PastStudyDto; today: string }) {
+  return (
+    <li>
+      <div className="entry-row">
+        <span className="past-result">Questions</span>
+        <span>{scoreText(study.score, study.unanswered)}</span>
+        <span className="muted">{shortDate(study.date, today)}</span>
+      </div>
+      <details>
+        <summary>Answers</summary>
+        <AnswerList answers={study.answers} />
+      </details>
+    </li>
   );
 }
 
@@ -148,18 +168,6 @@ function NoteEditor({ value, onChange, onSave, onCancel }: {
         <button type="button" className="primary" onClick={onSave}>Save note</button>
         <button type="button" className="link" onClick={onCancel}>Cancel</button>
       </div>
-    </div>
-  );
-}
-
-/** Says what changed, with the keyboard on Undo: the button or box used for it is gone. */
-function UndoRow({ message, onUndo }: { message: string; onUndo: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-  return (
-    <div className="entry-row">
-      <span className="hint" role="status">{message}</span>
-      <button ref={ref} type="button" className="link" onClick={onUndo}>Undo</button>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 # Relearn
 
 A very small desktop app that tells you when to come back to something you
-studied. It is spaced repetition for whole topics, not flashcards.
+studied. It is spaced repetition for whole topics, with your own questions if you
+want them.
 
 Free and open source. No ads, no purchases, no account, and it works fully
 offline.
@@ -33,6 +34,16 @@ few key points. What you write in each review is saved on your computer, and
 so you can see what you keep forgetting. You can also rename a topic, change its next date, restart it at
 1 day, delete it, undo any change (Ctrl+Z), and search.
 
+Want to check specific points? Choose **Add questions** in a topic's ⋯ menu and
+write questions with their answers: definitions, "why" questions, anything. Study
+them whenever you like, in a different order each time: write your answer, compare
+it with the right one and how it went last time, and choose **Missed**, **Partly** or **Got
+it**. You see a score at the end, and can keep studying: what you don't know yet
+comes back, mixed with questions you got.
+**Edit questions** in the same menu lists them, with a search and how you have done
+on each, and can put your weakest first. Studying questions never changes when the topic is due. You can also start them
+from a review, after writing down what you remember.
+
 Taking several courses? Give each topic a **subject**, when you add it or from its
 ⋯ menu, and show one subject at a time with the buttons at the top. Each subject
 has its own color, which you can change. The daily reminder still covers every topic.
@@ -40,6 +51,10 @@ has its own color, which you can change. The daily reminder still covers every t
 Finished a course? **Archive** its topics one by one from their ⋯ menus, or all at
 once while its subject is shown. They stop asking for reviews, and their notes and
 past reviews stay. **Show archived** at the bottom of Lists lets you restore them.
+
+**Progress**, at the top, shows how you have done over time in one graph: every
+topic, one subject, or the topics you choose, by your reviews or by your
+questions. **Progress** in a topic's ⋯ menu opens it for that topic.
 
 Relearn opens with the **Calendar**. Scroll through the months to see each review
 you did, with a shape for how it went (circle Good, triangle Hard, cross Forgot,

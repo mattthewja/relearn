@@ -3,6 +3,24 @@
 Notable changes to Relearn are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Write your own questions for a topic, with their answers, from its ⋯ menu, and
+  study them whenever you like. They come in a different order each time. You
+  compare your answer and choose **Missed**, **Partly** or **Got it**, which gives
+  a score. Then you can keep studying what you don't know yet, mixed with
+  questions you got. Studying questions doesn't change when the topic is due.
+- **Edit questions** in the ⋯ menu lists a topic's questions, newest first. Search,
+  change or delete them, see your average and past answers for each, and sort by
+  how well you have done.
+- Start a topic's questions from its review, with **Answer my questions**.
+- **Progress**, a new view, shows how you have done over time: in every topic, one
+  subject, or the topics you choose, by your reviews or your questions. Open it
+  from the top of the window, or from a topic's ⋯ menu for just that topic.
+- **Past reviews** shows each time you studied the questions, with your answers.
+
 ## 0.6.0 - 2027-01-01
 
 ### Added

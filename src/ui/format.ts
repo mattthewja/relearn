@@ -1,5 +1,5 @@
 // Turning DTO data into words for the screen.
-import type { ChangeDto, SubjectFilter, TopicDto } from '../application/dto';
+import type { ChangeDto, ScoreDto, SubjectFilter, TopicDto } from '../application/dto';
 
 /** What was done on a topic, or that a review is due, in words. */
 export const KIND_LABELS = { studied: 'Studied', good: 'Good', hard: 'Hard', forgot: 'Forgot', due: 'Due' } as const;
@@ -66,6 +66,35 @@ export function countTopics(count: number): string {
   return count === 1 ? '1 topic' : `${count} topics`;
 }
 
+/** "1 question", "5 questions". */
+export function countQuestions(count: number): string {
+  return count === 1 ? '1 question' : `${count} questions`;
+}
+
+/** "1 review", "12 answers". */
+export const countResults = (count: number, noun: 'review' | 'answer') => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** A day for a graph's axis: "3 Jan", or with the year when the graph is longer than one. */
+export function dayMonth(iso: string, from: string, to: string): string {
+  return toDate(iso).toLocaleDateString(undefined, daysFrom(from, to) > 400 ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
+}
+
+/** A day, "28 Dec – 3 Jan", or "January 2027". */
+export function periodText(from: string, to: string, unit: 'day' | 'week' | 'month', today: string): string {
+  if (unit === 'day') return shortDate(from, today);
+  if (unit === 'month') return toDate(from).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return from === to ? dayMonth(from, from, to) : `${dayMonth(from, from, to)} – ${dayMonth(to, from, to)}`;
+}
+
+export const ANSWER_LABELS = { missed: 'Missed', partly: 'Partly', got: 'Got it' } as const;
+
+/** "7½ of 10 · 75%", and how many were left when stopping early. */
+export function scoreText({ points, answered, percent }: ScoreDto, unanswered = 0): string {
+  const whole = Math.floor(points);
+  const shown = points === whole ? `${whole}` : `${whole || ''}½`;
+  return `${shown} of ${answered} · ${percent}%${unanswered > 0 ? ` · ${unanswered} not answered` : ''}`;
+}
+
 /** To end a sentence with what the lists are limited to: " in Biology", or nothing. */
 export function withinSubject(filter: SubjectFilter): string {
   if (filter === null) return '';
@@ -98,6 +127,10 @@ export function describeChange(change: ChangeDto, today: string): string {
       return change.archived ? `Archived “${change.name}”.` : `“${change.name}” is back. Due ${change.due <= today ? 'now' : when(change.due)}.`;
     case 'subject-archived':
       return `${change.archived ? 'Archived' : 'Restored'} ${countTopics(change.count)} in ${change.subject}.`;
+    case 'question-added': return `Question added to “${change.name}”.`;
+    case 'question-changed': return `Question changed in “${change.name}”.`;
+    case 'question-deleted': return `Question deleted from “${change.name}”.`;
+    case 'studied-questions': return `Answers saved for “${change.name}”.`;
     case 'deleted': return `Deleted “${change.name}”.`;
     case 'imported':
       return change.mode === 'replace'
